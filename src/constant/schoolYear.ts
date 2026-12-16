@@ -17,4 +17,8 @@ export interface SchoolYear {
   isActive?: boolean
   // 'ongoing' until the year is officially completed; 'completed' once marked.
   status?: SchoolYearStatus
+  // Grading structure specific to this school year (3 or 4 quarters).
+  numQuarters?: number
+  // Current active quarter for this school year (1..numQuarters).
+  currentQuarter?: number
 }

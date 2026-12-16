@@ -29,6 +29,14 @@ export async function updateAcademicSettingsController(req: Request<{}, {}, Acad
     try {
         const { confirmForce, ...updates } = req.body;
 
+        if (updates.schoolYearId !== undefined) {
+            const parsedSyId = Number(updates.schoolYearId);
+            if (!Number.isInteger(parsedSyId) || parsedSyId <= 0) {
+                throw new BadRequestError("schoolYearId must be a positive integer");
+            }
+            updates.schoolYearId = parsedSyId;
+        }
+
         // Quarter parsing is strict (no Number() coercion): booleans, null,
         // fractions, and non-numeric strings are rejected rather than being
         // silently turned into a "valid" quarter. The upper bound here is the

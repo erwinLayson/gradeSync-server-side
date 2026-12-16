@@ -13,6 +13,7 @@ export const AllowedAcademicSettingFields = ["currentQuarter", "numQuarters", "e
 
 // Payload accepted by PATCH /api/academic-settings.
 export type AcademicSettingsUpdateProps = Partial<{
+    schoolYearId: number;
     currentQuarter: number;
     numQuarters: number;
     enrollmentOpen: number;

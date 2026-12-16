@@ -12,6 +12,7 @@ export interface StudentEnrollmentRow {
     endYear: string;
     isActive?: number | boolean;
     schoolYearStatus?: "ongoing" | "completed";
+    schoolYearNumQuarters?: number | null;
     enrollmentStatus?: string;
 }
 
@@ -64,6 +65,7 @@ export default class StudentClassesModel {
                 SELECT e.id AS enrollmentId, e.classId, e.schoolYearId,
                        sy.startYear, sy.endYear, sy.isActive,
                        sy.status AS schoolYearStatus,
+                       sy.numQuarters AS schoolYearNumQuarters,
                        e.status AS enrollmentStatus
                 FROM enrollments e
                 JOIN schoolyear sy ON sy.id = e.schoolYearId

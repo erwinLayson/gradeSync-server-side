@@ -134,6 +134,27 @@ export default class StudentReportCard {
     }
 
 
+    async getEnrollmentNumQuarters(enrollmentId: number): Promise<number | null> {
+        try {
+            const query = `
+                SELECT COALESCE(sar.numQuarters, sy.numQuarters) AS numQuarters
+                FROM enrollments e
+                JOIN schoolyear sy ON sy.id = e.schoolYearId
+                LEFT JOIN student_academic_records sar ON sar.enrollmentId = e.id
+                WHERE e.id = ?
+                LIMIT 1
+            `;
+            const [rows] = await this.connection.execute<RowDataPacket[]>(query, [enrollmentId]);
+            if (rows.length === 0 || rows[0]?.numQuarters == null) {
+                return null;
+            }
+            const nq = Number(rows[0].numQuarters);
+            return nq === 3 || nq === 4 ? nq : null;
+        } catch (err) {
+            throw new InternalServerError("Failed to resolve enrollment grading periods", 500, err);
+        }
+    }
+
     async getStudentAttendance(enrollmentId: number) {
         try {
             // Query class_daily_attendance (adviser-level) instead of

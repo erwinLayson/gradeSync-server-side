@@ -8,7 +8,7 @@ import { ConflictError, ForbiddenError, NotFoundError, BadRequestError } from ".
 
 // Service function to create a new enrollment
 import {updateStudentByIdService} from "./students.js"
-import { getAcademicSettingsService, getNumQuarters } from "./academicSettings.js";
+import { getAcademicSettingsService, getNumQuarters, getNumQuartersForSchoolYear } from "./academicSettings.js";
 import { logActivityService } from "./activityAudit.js";
 import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "../constant/activityAudit.js";
 
@@ -366,12 +366,11 @@ async function assertClassSnapshotsComplete(
 // The precondition above guarantees nothing unrecoverable is deleted, and both
 // the check and the deletes run in ONE transaction after row-locking the
 // enrollments and records, so a concurrent grade finalization cannot interleave.
-export async function clearAllFromClassService(classId: number): Promise<number> {
+export async function clearAllFromClassService(classId: number, targetSchoolYearId?: number): Promise<number> {
     const pool = getDBPoolConnection();
     const connection = await pool.getConnection();
     try {
         const enrollmentModel = new Enrollments(connection);
-        const numQuarters = await getNumQuarters();
 
         await connection.beginTransaction();
         try {
@@ -383,6 +382,20 @@ export async function clearAllFromClassService(classId: number): Promise<number>
                 await connection.commit();
                 return 0;
             }
+
+            // Resolve the school year's configured grading periods (3 or 4),
+            // rather than assuming today's global active setting.
+            let resolvedSchoolYearId = targetSchoolYearId;
+            if (!resolvedSchoolYearId && enrollmentIds[0] !== undefined) {
+                const [syRows] = await connection.execute<RowDataPacket[]>(
+                    "SELECT schoolYearId FROM enrollments WHERE id = ? LIMIT 1",
+                    [enrollmentIds[0]]
+                );
+                resolvedSchoolYearId = syRows[0]?.schoolYearId ? Number(syRows[0].schoolYearId) : undefined;
+            }
+            const numQuarters = resolvedSchoolYearId
+                ? await getNumQuartersForSchoolYear(resolvedSchoolYearId, connection)
+                : await getNumQuarters();
 
             // 2. Lock the frozen records + submission ledger we are about to read,
             //    serialising against a concurrent freezeRecordWithin() submit.
@@ -451,7 +464,7 @@ export async function clearAllClassroomsService(targetSchoolYearId?: number): Pr
         // them. clearAllFromClassService re-checks under row locks, but that is
         // per-class and each class commits on its own — without this pass a
         // failure on the 3rd class would leave classes 1-2 already cleared.
-        const numQuarters = await getNumQuarters();
+        const numQuarters = await getNumQuartersForSchoolYear(schoolYearId, connection);
         for (const classId of classIds) {
             await assertClassSnapshotsComplete(connection, classId, numQuarters);
         }
@@ -460,7 +473,7 @@ export async function clearAllClassroomsService(targetSchoolYearId?: number): Pr
         let classroomsCleared = 0;
 
         for (const classId of classIds) {
-            const cleared = await clearAllFromClassService(classId);
+            const cleared = await clearAllFromClassService(classId, schoolYearId);
             if (cleared > 0) {
                 totalCleared += cleared;
                 classroomsCleared++;

@@ -5,7 +5,9 @@ import {
     createSchoolYearController,
     activateSchoolYearController,
     setSchoolYearStatusController,
-    recoverActiveSchoolYearController
+    recoverActiveSchoolYearController,
+    getSchoolYearGradingImpactController,
+    updateSchoolYearAcademicConfigController
 } from "../controller/schoolYear.js";
 
 // Role-based access control
@@ -49,6 +51,8 @@ router.post("/schoolYear/recover-active", adminOnly, recoverActiveSchoolYearCont
 // Officially complete (or reopen) a school year — the gate that unlocks faculty
 // role changes (docs/faculty-role-implementation-plan.md §7).
 router.patch("/schoolYear/:id/status", adminOnlyWithId, setSchoolYearStatusController);
+router.get("/schoolYear/:id/grading-impact", adminOnly, getSchoolYearGradingImpactController);
+router.patch("/schoolYear/:id/academic-config", adminOnly, updateSchoolYearAcademicConfigController);
 
 // ==================== ADMIN + TEACHER + REGISTER (read list & active) ====================
 // Register picks the enrollment school year from the list. Creating and

@@ -28,6 +28,7 @@ export interface PastSubmittedGradesPayload {
             remarks: string | null;
         }[];
         generalAverage: number | null;
+        numQuarters?: number;
     }[];
 }
 
@@ -61,6 +62,7 @@ export async function getPastSubmittedGradesService(studentId: number): Promise<
                 remarks: subject.remarks,
             })),
             generalAverage: cls.generalAverage,
+            numQuarters: cls.numQuarters,
         })),
     };
 }

@@ -17,22 +17,29 @@ export async function getStudentReportCardService(enrollmentId: number) {
     try {
         const reportCardModel = new StudentReportCardModel(connection);
 
-        const [students, schoolInfo, quarterlyGrades, attendance, componentGradesBySubject] =
+        const [students, schoolInfo, quarterlyGrades, attendance, componentGradesBySubject, enrollmentNumQuarters] =
             await Promise.all([
                 reportCardModel.getStudentsReportCard(enrollmentId),
                 getSchoolInfoService(connection),
                 reportCardModel.getStudentQuarterlyGrades(enrollmentId),
                 reportCardModel.getStudentAttendance(enrollmentId),
                 reportCardModel.getComponentGradesByEnrollment(enrollmentId),
+                reportCardModel.getEnrollmentNumQuarters(enrollmentId),
             ]);
 
         if (!students) {
             throw new NotFoundError("Student Not Found", 404);
         }
 
-        // Respect the admin-configured number of grading periods: quarters
-        // beyond it are excluded from final grades and hidden in the PDF.
-        const numQuarters = await getNumQuarters();
+        // Historical integrity: use the grading structure of the enrollment's
+        // school year (or frozen record snapshot), never today's global active
+        // setting. Preserve Q4 if any frozen subject already holds a Q4 grade.
+        const hasRecordedQ4 = quarterlyGrades.some(
+            (g) => g.q4 !== null && g.q4 !== undefined && !Number.isNaN(Number(g.q4))
+        );
+        const numQuarters = hasRecordedQ4
+            ? 4
+            : enrollmentNumQuarters ?? (await getNumQuarters());
 
         const subjects = buildSubjectList(quarterlyGrades, componentGradesBySubject, numQuarters);
         const generalAverages = computeGeneralAverage(subjects);

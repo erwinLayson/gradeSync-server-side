@@ -118,6 +118,7 @@ export async function getStudentClassAttendanceService(userId: number, quarter?:
         const enrollments = await model.getEnrollmentsByStudentId(studentId);
         const classDailyModel = new ClassDailyAttendanceModel(connection);
 
+        const defaultNumQuarters = await getNumQuarters();
         const classes = [];
         for (const enrollment of enrollments) {
             const records = await classDailyModel.getByEnrollmentForHistory(
@@ -126,8 +127,11 @@ export async function getStudentClassAttendanceService(userId: number, quarter?:
                 quarter
             );
 
-            // Group by quarter
-            const numQuarters = await getNumQuarters();
+            // Group by quarter according to THIS enrollment's school year config
+            const numQuarters =
+                enrollment.schoolYearNumQuarters === 3 || enrollment.schoolYearNumQuarters === 4
+                    ? enrollment.schoolYearNumQuarters
+                    : defaultNumQuarters;
             const attendanceByQuarter = getQuarterArray(numQuarters).map((q) => {
                 const quarterRecords = records.filter((r) => r.quarter === q);
                 const presentDays = quarterRecords.filter((r) => r.status === "present").length;
@@ -238,7 +242,8 @@ export async function getStudentAcademicHistoryService(
                     subjectRows,
                     submissions,
                     schoolYearsWithQ4,
-                    currentNumQuarters
+                    currentNumQuarters,
+                    frozenRecord.numQuarters
                 );
 
                 // Frozen component grades (composite subjects), keyed by subject row.

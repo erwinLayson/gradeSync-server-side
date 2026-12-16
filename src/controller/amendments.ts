@@ -11,7 +11,7 @@ import AmendmentAuditModel from "../model/amendmentAudit.js";
 import { SuccessResponse } from "../helper/response.js";
 import { BadRequestError } from "../middleware/errors.js";
 import type { AmendmentRequestCreateProps, AmendmentStatus } from "../constant/amendment.js";
-import { getNumQuarters } from "../service/academicSettings.js";
+import { getNumQuartersForEnrollment } from "../service/academicSettings.js";
 import { isValidQuarter } from "../helper/quarterValidation.js";
 
 // POST /api/amendments/requests
@@ -36,7 +36,7 @@ export async function submitAmendmentRequestController(
         if (!classId || Number.isNaN(Number(classId))) {
             throw new BadRequestError("Valid classId is required");
         }
-        const numQuarters = await getNumQuarters();
+        const numQuarters = await getNumQuartersForEnrollment(Number(enrollmentId));
         const parsedQuarter = Number(quarter);
         if (Number.isNaN(parsedQuarter) || !isValidQuarter(parsedQuarter, numQuarters)) {
             throw new BadRequestError(`Quarter must be between 1 and ${numQuarters}`);
@@ -327,7 +327,7 @@ export async function submitSubjectRecordAmendmentController(
         }
 
         const classId = rawClassId ? Number(rawClassId) : 0;
-        const numQuarters = await getNumQuarters();
+        const numQuarters = await getNumQuartersForEnrollment(Number(enrollmentId));
         const parsedQuarter = Number(quarter);
         if (Number.isNaN(parsedQuarter) || !isValidQuarter(parsedQuarter, numQuarters)) {
             throw new BadRequestError(`Quarter must be between 1 and ${numQuarters}`);

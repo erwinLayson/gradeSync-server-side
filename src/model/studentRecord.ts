@@ -21,7 +21,7 @@ export default class StudentRecord {
     async getRecordByEnrollmentId(enrollmentId: number): Promise<StudentAcademicRecordRow | null> {
         try {
             const query = `
-                SELECT id, enrollmentId, classSection, classGradeLevel, adviserName
+                SELECT id, enrollmentId, classSection, classGradeLevel, adviserName, numQuarters
                 FROM student_academic_records
                 WHERE enrollmentId = ?
                 LIMIT 1
@@ -40,7 +40,7 @@ export default class StudentRecord {
         try {
             const placeholders = enrollmentIds.map(() => "?").join(", ");
             const query = `
-                SELECT id, enrollmentId, classSection, classGradeLevel, adviserName
+                SELECT id, enrollmentId, classSection, classGradeLevel, adviserName, numQuarters
                 FROM student_academic_records
                 WHERE enrollmentId IN (${placeholders})
             `;
@@ -56,17 +56,19 @@ export default class StudentRecord {
         classSection: string;
         classGradeLevel: number;
         adviserName: string;
+        numQuarters?: number | null;
     }): Promise<number> {
         try {
             const query = `
-                INSERT INTO student_academic_records (enrollmentId, classSection, classGradeLevel, adviserName)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO student_academic_records (enrollmentId, classSection, classGradeLevel, adviserName, numQuarters)
+                VALUES (?, ?, ?, ?, ?)
             `;
             const [result] = await this.connection.execute<ResultSetHeader>(query, [
                 data.enrollmentId,
                 data.classSection,
                 data.classGradeLevel,
-                data.adviserName
+                data.adviserName,
+                data.numQuarters ?? null
             ]);
             return result.insertId;
         } catch (err) {

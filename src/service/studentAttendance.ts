@@ -9,7 +9,7 @@ import { BadRequestError, ForbiddenError, NotFoundError } from "../middleware/er
 import type { RowDataPacket } from "mysql2/promise";
 
 import type { AttendanceInput, AttendanceRecord, AttendanceStatus } from "../constant/grade.js";
-import { getNumQuarters, getCurrentQuarter, getAcademicSettingsService } from "./academicSettings.js";
+import { getNumQuarters, getNumQuartersForSchoolYear, getCurrentQuarter, getAcademicSettingsService } from "./academicSettings.js";
 import { executeWithAmendmentAudit } from "./amendmentPermission.js";
 import { logActivityService } from "./activityAudit.js";
 import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "../constant/activityAudit.js";
@@ -397,7 +397,9 @@ export async function getAttendanceRangeService(
     try {
         // Reuse the shared quarter rule; never hardcode 4.
         if (quarter !== undefined) {
-            const numQuarters = await getNumQuarters();
+            const numQuarters = schoolYearId !== undefined
+                ? await getNumQuartersForSchoolYear(schoolYearId, connection)
+                : await getNumQuarters();
             if (!isValidQuarter(quarter, numQuarters)) {
                 throw new BadRequestError(
                     `quarter query parameter must be a number between 1 and ${numQuarters}`,
@@ -520,7 +522,9 @@ export async function getAttendanceHistoryService(
   const ownConn = !conn;
   try {
     if (quarter !== undefined) {
-      const numQuarters = await getNumQuarters();
+      const numQuarters = schoolYearId !== undefined
+        ? await getNumQuartersForSchoolYear(schoolYearId, connection)
+        : await getNumQuarters();
       if (!isValidQuarter(quarter, numQuarters)) {
         throw new BadRequestError(
           `quarter query parameter must be a number between 1 and ${numQuarters}`

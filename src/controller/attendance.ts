@@ -9,7 +9,7 @@ import {
     saveAttendanceByClassSubjectAndDateService,
     saveSingleStudentAttendanceService,
 } from "../service/studentAttendance.js";
-import { getNumQuarters, getAcademicSettingsService } from "../service/academicSettings.js";
+import { getNumQuarters, getNumQuartersForSchoolYear, getAcademicSettingsService } from "../service/academicSettings.js";
 import { assertFacultyOwnsClassSubject, resolveActorFacultyId } from "../service/authorization.js";
 import { isValidQuarter } from "../helper/quarterValidation.js";
 
@@ -91,7 +91,9 @@ export async function getAttendanceRangeController(
         let parsedQuarter: number | undefined;
         if (quarterRaw !== undefined && quarterRaw !== "") {
             parsedQuarter = Number(quarterRaw);
-            const numQuarters = await getNumQuarters();
+            const numQuarters = parsedSchoolYearId !== undefined
+                ? await getNumQuartersForSchoolYear(parsedSchoolYearId)
+                : await getNumQuarters();
             if (Number.isNaN(parsedQuarter) || !isValidQuarter(parsedQuarter, numQuarters)) {
                 throw new BadRequestError(
                     `quarter query parameter must be a number between 1 and ${numQuarters}`
@@ -153,19 +155,6 @@ export async function getAttendanceHistoryController(
             );
         }
 
-        // Optional quarter filter (1-numQuarters). Absent/empty = all quarters.
-        const quarterRaw = req.query.quarter;
-        let parsedQuarter: number | undefined;
-        if (quarterRaw !== undefined && quarterRaw !== "") {
-            parsedQuarter = Number(quarterRaw);
-            const numQuarters = await getNumQuarters();
-            if (Number.isNaN(parsedQuarter) || !isValidQuarter(parsedQuarter, numQuarters)) {
-                throw new BadRequestError(
-                    `quarter query parameter must be a number between 1 and ${numQuarters}`
-                );
-            }
-        }
-
         // Optional school year filter (resolved via the enrollment). Absent = all years.
         const schoolYearRaw = req.query.schoolYearId;
         let parsedSchoolYearId: number | undefined;
@@ -173,6 +162,21 @@ export async function getAttendanceHistoryController(
             parsedSchoolYearId = Number(schoolYearRaw);
             if (Number.isNaN(parsedSchoolYearId) || !Number.isInteger(parsedSchoolYearId)) {
                 throw new BadRequestError("schoolYearId query parameter must be a number");
+            }
+        }
+
+        // Optional quarter filter (1-numQuarters). Absent/empty = all quarters.
+        const quarterRaw = req.query.quarter;
+        let parsedQuarter: number | undefined;
+        if (quarterRaw !== undefined && quarterRaw !== "") {
+            parsedQuarter = Number(quarterRaw);
+            const numQuarters = parsedSchoolYearId !== undefined
+                ? await getNumQuartersForSchoolYear(parsedSchoolYearId)
+                : await getNumQuarters();
+            if (Number.isNaN(parsedQuarter) || !isValidQuarter(parsedQuarter, numQuarters)) {
+                throw new BadRequestError(
+                    `quarter query parameter must be a number between 1 and ${numQuarters}`
+                );
             }
         }
 

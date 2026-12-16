@@ -22,7 +22,7 @@ import { resolveSubmitter } from "../helper/resolveSubmitter.js";
 import { calculateFinalGrade } from "../helper/calculateFinalGrade.js";
 import { computeGeneralAverage } from "../helper/computeGeneralAverage.js";
 import { getRemarks } from "../helper/getRemarks.js";
-import { getNumQuarters } from "./academicSettings.js";
+import { getNumQuarters, getNumQuartersForEnrollment } from "./academicSettings.js";
 
 import type { PoolConnection } from "mysql2/promise";
 import { ConflictError, ForbiddenError, NotFoundError } from "../middleware/errors.js";
@@ -159,18 +159,21 @@ async function freezeRecordWithin(
 
     let record = await recordModel.getRecordByEnrollmentId(enrollmentId);
     if (!record) {
+        const enrollmentNumQuarters = await getNumQuartersForEnrollment(enrollmentId, connection);
         const recordId = await recordModel.createRecord({
             enrollmentId,
             classSection,
             classGradeLevel,
-            adviserName
+            adviserName,
+            numQuarters: enrollmentNumQuarters
         });
         record = {
             id: recordId,
             enrollmentId,
             classSection,
             classGradeLevel,
-            adviserName
+            adviserName,
+            numQuarters: enrollmentNumQuarters
         };
     }
 
@@ -691,11 +694,12 @@ export async function assertQuarterCompleteService(quarter: number, existingConn
 // ==================== PDF details ====================
 
 export function determineRecordNumQuarters(
-    enrollment: { schoolYearId?: number; isActive?: boolean | number },
+    enrollment: { schoolYearId?: number; isActive?: boolean | number; schoolYearNumQuarters?: number | null },
     recordSubRows: StudentAcademicRecordSubjectRow[],
     recordSubmissions: QuarterSubmissionRow[],
     schoolYearsWithQ4: Set<number>,
-    currentNumQuarters: number
+    currentNumQuarters: number,
+    recordNumQuarters?: number | null
 ): number {
     // 1. If any subject row in this record has a recorded Q4 grade, it's 4 quarters.
     const hasQ4Grade = recordSubRows.some((row) => row.q4 !== null && row.q4 !== undefined && !Number.isNaN(Number(row.q4)));
@@ -709,13 +713,23 @@ export function determineRecordNumQuarters(
         return 4;
     }
 
-    // 3. If this enrollment is for the currently active school year, use the configured academic setting.
+    // 3. Authoritative snapshot stored on the frozen academic record itself.
+    if (recordNumQuarters === 3 || recordNumQuarters === 4) {
+        return recordNumQuarters;
+    }
+
+    // 4. Authoritative per-school-year configuration stored on `schoolyear`.
+    if (enrollment.schoolYearNumQuarters === 3 || enrollment.schoolYearNumQuarters === 4) {
+        return enrollment.schoolYearNumQuarters;
+    }
+
+    // 5. If this enrollment is for the currently active school year, use the configured academic setting.
     const isActive = Boolean(enrollment.isActive);
     if (isActive) {
         return currentNumQuarters === 3 ? 3 : 4;
     }
 
-    // 4. For historical/completed school years:
+    // 6. Fallback for historical/completed school years without explicit config:
     // If any record in that school year had Q4 data, it's a 4-quarter year.
     if (enrollment.schoolYearId && schoolYearsWithQ4.has(enrollment.schoolYearId)) {
         return 4;
@@ -780,7 +794,8 @@ export async function StudentRecordPDFDetailsService(
                 recordSubRows,
                 recordSubmissions,
                 schoolYearsWithQ4,
-                numQuarters
+                numQuarters,
+                record?.numQuarters
             );
 
             const subjects: StudentRecordPdfSubject[] = recordSubRows.map((row) => {
@@ -1047,18 +1062,21 @@ export async function submitSubjectRecordsService(
             for (const student of gradebook.student) {
                 let record = await recordModel.getRecordByEnrollmentId(student.enrollmentId);
                 if (!record) {
+                    const enrollmentNumQuarters = await getNumQuartersForEnrollment(student.enrollmentId, connection);
                     const recordId = await recordModel.createRecord({
                         enrollmentId: student.enrollmentId,
                         classSection: classroom?.section ?? classSubject.classSection,
                         classGradeLevel: classroom?.gradeLevel ?? classSubject.classGradeLevel,
-                        adviserName: adviser?.adviserFullname ?? ""
+                        adviserName: adviser?.adviserFullname ?? "",
+                        numQuarters: enrollmentNumQuarters
                     });
                     record = {
                         id: recordId,
                         enrollmentId: student.enrollmentId,
                         classSection: classroom?.section ?? classSubject.classSection,
                         classGradeLevel: classroom?.gradeLevel ?? classSubject.classGradeLevel,
-                        adviserName: adviser?.adviserFullname ?? ""
+                        adviserName: adviser?.adviserFullname ?? "",
+                        numQuarters: enrollmentNumQuarters
                     };
                 }
 
@@ -1205,18 +1223,21 @@ export async function submitSingleStudentSubjectRecordService(
         try {
             let record = await recordModel.getRecordByEnrollmentId(enrollmentId);
             if (!record) {
+                const enrollmentNumQuarters = await getNumQuartersForEnrollment(enrollmentId, connection);
                 const recordId = await recordModel.createRecord({
                     enrollmentId,
                     classSection: classroom?.section ?? classSubject.classSection,
                     classGradeLevel: classroom?.gradeLevel ?? classSubject.classGradeLevel,
-                    adviserName: adviser?.adviserFullname ?? ""
+                    adviserName: adviser?.adviserFullname ?? "",
+                    numQuarters: enrollmentNumQuarters
                 });
                 record = {
                     id: recordId,
                     enrollmentId,
                     classSection: classroom?.section ?? classSubject.classSection,
                     classGradeLevel: classroom?.gradeLevel ?? classSubject.classGradeLevel,
-                    adviserName: adviser?.adviserFullname ?? ""
+                    adviserName: adviser?.adviserFullname ?? "",
+                    numQuarters: enrollmentNumQuarters
                 };
             }
 

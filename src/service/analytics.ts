@@ -3,7 +3,7 @@ import { getDBPoolConnection } from "../config/database.js";
 import { BadRequestError } from "../middleware/errors.js";
 
 import { getQuarterGradeAggregates } from "./gradeAggregates.js";
-import { getCurrentQuarter } from "./academicSettings.js";
+import { getCurrentQuarter, getNumQuarters, getNumQuartersForSchoolYear } from "./academicSettings.js";
 
 export interface StudentRankingItem {
     rank: number;
@@ -41,7 +41,11 @@ export async function getAnalyticsService(schoolYearId?: number) {
     const connection = await pool.getConnection();
     try {
         const analyticsModel = new AnalyticsModel(connection);
-        const quarter = await getCurrentQuarter();
+        const rawQuarter = await getCurrentQuarter();
+        const numQuarters = schoolYearId !== undefined
+            ? await getNumQuartersForSchoolYear(schoolYearId, connection)
+            : await getNumQuarters();
+        const quarter = Math.min(rawQuarter, numQuarters);
 
         const [
             students,
@@ -77,6 +81,7 @@ export async function getAnalyticsService(schoolYearId?: number) {
             classrooms,
             // The quarter the grade metrics below are scoped to.
             quarter,
+            numQuarters,
             averageGrade: gradeAggregates.averageGrade,
             passingRate: gradeAggregates.passingRate,
             passingCount: gradeAggregates.passingCount,

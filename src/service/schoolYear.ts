@@ -1,10 +1,12 @@
 import { getDBPoolConnection } from "../config/database.js";
 
 import SchoolYearModel from "../model/schoolYear.js";
+import AcademicSettingsModel from "../model/academicSettings.js";
 import { BadRequestError, ConflictError, NotFoundError } from "../middleware/errors.js";
 import type { PoolConnection } from "mysql2/promise";
 import type { SchoolYear, SchoolYearStatus } from "../constant/schoolYear.js";
 import { invalidateByPrefix } from "../helper/cache.js";
+import { MAX_QUARTERS, MIN_QUARTERS } from "../helper/quarterValidation.js";
 import { clearAllClassroomsService } from "./enrollments.js";
 
 export async function getSchoolYearService(): Promise<SchoolYear[]> {
@@ -31,16 +33,38 @@ export async function getActiveSchoolYearService(): Promise<SchoolYear | null> {
     }
 }
 
-// Create a new school year for the current academic period
-export async function createSchoolYearService(): Promise<SchoolYear> {
+export interface CreateSchoolYearOptions {
+    startYear?: number;
+    endYear?: number;
+    numQuarters?: number;
+}
+
+// Create a new school year for the current (or specified) academic period
+export async function createSchoolYearService(options: CreateSchoolYearOptions = {}): Promise<SchoolYear> {
     const pool = getDBPoolConnection();
     const connection = await pool.getConnection();
 
     try {
         await connection.beginTransaction();
         const SYModel = new SchoolYearModel(connection);
-        const startYear = new Date().getFullYear();
-        const endYear = startYear + 1;
+        const settingsModel = new AcademicSettingsModel(connection);
+
+        const startYear = options.startYear ?? new Date().getFullYear();
+        const endYear = options.endYear ?? (startYear + 1);
+
+        if (!Number.isInteger(startYear) || !Number.isInteger(endYear) || endYear <= startYear) {
+            throw new BadRequestError("Invalid school year range: endYear must be greater than startYear");
+        }
+
+        let numQuarters = options.numQuarters;
+        if (numQuarters !== undefined) {
+            if (numQuarters !== MIN_QUARTERS && numQuarters !== MAX_QUARTERS) {
+                throw new BadRequestError(`numQuarters must be ${MIN_QUARTERS} or ${MAX_QUARTERS}`);
+            }
+        } else {
+            const currentSettings = await settingsModel.getSettings();
+            numQuarters = currentSettings?.numQuarters === MIN_QUARTERS ? MIN_QUARTERS : MAX_QUARTERS;
+        }
 
         const existing = await SYModel.getSchoolYearByStartYear(startYear);
         if (existing) {
@@ -53,17 +77,32 @@ export async function createSchoolYearService(): Promise<SchoolYear> {
         const currentActive = await SYModel.getActiveSchoolYear(true);
         const shouldBeActive = totalYears === 0 || currentActive === null;
 
-        const id = await SYModel.createSchoolYear(startYear, endYear, shouldBeActive);
+        const currentQuarter = 1;
+        const id = await SYModel.createSchoolYear(startYear, endYear, shouldBeActive, numQuarters, currentQuarter);
+
+        // If this new school year becomes active immediately, sync academic_settings to it
+        if (shouldBeActive) {
+            const settings = await settingsModel.ensureSettings();
+            await settingsModel.updateSettings(settings.id, {
+                numQuarters,
+                currentQuarter,
+            });
+        }
+
         await connection.commit();
 
         invalidateByPrefix("http:GET:/schoolYear");
+        invalidateByPrefix("http:GET:/academic-settings");
+        invalidateByPrefix("http:GET:/students/current-quarter");
 
         return {
             id,
             startYear: String(startYear),
             endYear: String(endYear),
             isActive: shouldBeActive,
-            status: "ongoing"
+            status: "ongoing",
+            numQuarters,
+            currentQuarter,
         };
     } catch (err) {
         await connection.rollback();
@@ -73,7 +112,8 @@ export async function createSchoolYearService(): Promise<SchoolYear> {
     }
 }
 
-// Make `id` the single active school year. Returns the refreshed list.
+// Make `id` the single active school year and synchronize academic_settings
+// to that school year's own grading structure (numQuarters, currentQuarter).
 export async function activateSchoolYearService(id: number): Promise<SchoolYear[]> {
     const pool = getDBPoolConnection();
     const connection = await pool.getConnection();
@@ -81,7 +121,9 @@ export async function activateSchoolYearService(id: number): Promise<SchoolYear[
     try {
         await connection.beginTransaction();
         const SYModel = new SchoolYearModel(connection);
-        const existing = await SYModel.getSchoolYearById(id);
+        const settingsModel = new AcademicSettingsModel(connection);
+
+        const existing = await SYModel.getSchoolYearById(id, true);
         if (!existing) {
             throw new NotFoundError(`School year with ID ${id} not found`, 404);
         }
@@ -91,9 +133,24 @@ export async function activateSchoolYearService(id: number): Promise<SchoolYear[
         }
 
         await SYModel.activateSchoolYear(id);
+
+        // Synchronize academic_settings with the newly activated school year's configuration
+        const targetNumQuarters = existing.numQuarters === MIN_QUARTERS ? MIN_QUARTERS : MAX_QUARTERS;
+        const targetCurrentQuarter = Math.min(
+            targetNumQuarters,
+            Math.max(1, Number(existing.currentQuarter ?? 1))
+        );
+        const settings = await settingsModel.ensureSettings();
+        await settingsModel.updateSettings(settings.id, {
+            numQuarters: targetNumQuarters,
+            currentQuarter: targetCurrentQuarter,
+        });
+
         await connection.commit();
 
         invalidateByPrefix("http:GET:/schoolYear");
+        invalidateByPrefix("http:GET:/academic-settings");
+        invalidateByPrefix("http:GET:/students/current-quarter");
 
         return await SYModel.getSchoolYear();
     } catch (err) {
@@ -112,6 +169,7 @@ export async function recoverActiveSchoolYearService(): Promise<SchoolYear> {
     try {
         await connection.beginTransaction();
         const SYModel = new SchoolYearModel(connection);
+        const settingsModel = new AcademicSettingsModel(connection);
 
         const currentActive = await SYModel.getActiveSchoolYear(true);
         if (currentActive) {
@@ -126,9 +184,23 @@ export async function recoverActiveSchoolYearService(): Promise<SchoolYear> {
 
         const target = allYears.find((y) => y.status === "ongoing") ?? allYears[0]!;
         await SYModel.activateSchoolYear(target.id);
+
+        const targetNumQuarters = target.numQuarters === MIN_QUARTERS ? MIN_QUARTERS : MAX_QUARTERS;
+        const targetCurrentQuarter = Math.min(
+            targetNumQuarters,
+            Math.max(1, Number(target.currentQuarter ?? 1))
+        );
+        const settings = await settingsModel.ensureSettings();
+        await settingsModel.updateSettings(settings.id, {
+            numQuarters: targetNumQuarters,
+            currentQuarter: targetCurrentQuarter,
+        });
+
         await connection.commit();
 
         invalidateByPrefix("http:GET:/schoolYear");
+        invalidateByPrefix("http:GET:/academic-settings");
+        invalidateByPrefix("http:GET:/students/current-quarter");
 
         return { ...target, isActive: true };
     } catch (err) {
@@ -141,14 +213,6 @@ export async function recoverActiveSchoolYearService(): Promise<SchoolYear> {
 
 /**
  * Gate for every faculty-role change (docs/faculty-role-implementation-plan.md §7).
- *
- * MUST be called inside the transaction that performs the role change: it reads
- * the governing school year FOR UPDATE, so the completion check and the write
- * cannot be separated by a concurrent "complete year" / "activate next year".
- *
- * The ONLY completion signal is schoolyear.status. `isActive` answers "which
- * year is current", not "is it finished", and dates never decide it. A missing,
- * unknown or still-ongoing status means the change is refused (409).
  */
 export async function assertSchoolYearAllowsRoleChange(connection: PoolConnection): Promise<void> {
     const SYModel = new SchoolYearModel(connection);
@@ -171,12 +235,10 @@ export async function assertSchoolYearAllowsRoleChange(connection: PoolConnectio
 
 /**
  * Officially mark (or reopen) a school year. Admin-only at the route layer.
- * Reopening is the counterpart that keeps the gate honest: nothing may stay
- * "completed" while a year is still in progress.
  *
  * When marking as 'completed', all active classroom rosters for that school
  * year are cleared and enrollments completed, ensuring all required grades
- * and snapshots have been finalized.
+ * and snapshots have been finalized according to THAT school year's numQuarters.
  */
 export async function setSchoolYearStatusService(
     id: number,

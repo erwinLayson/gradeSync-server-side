@@ -103,6 +103,7 @@ export default class Enrollments {
         enrollmentId: number;
         schoolYearId?: number;
         isActive?: number | boolean;
+        schoolYearNumQuarters?: number | null;
         schoolYear: string;
         classId: number;
         gradeLevel?: number;
@@ -115,6 +116,7 @@ export default class Enrollments {
                 e.classId,
                 e.schoolYearId,
                 sy.isActive,
+                sy.numQuarters AS schoolYearNumQuarters,
                 c.gradeLevel,
                 c.section,
                 CONCAT(sy.startYear, "-" , sy.endYear) AS schoolYear
@@ -138,6 +140,7 @@ export default class Enrollments {
                 enrollmentId: number;
                 schoolYearId?: number;
                 isActive?: number | boolean;
+                schoolYearNumQuarters?: number | null;
                 schoolYear: string;
                 classId: number;
                 gradeLevel?: number;

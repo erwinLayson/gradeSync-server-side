@@ -9,6 +9,7 @@ export interface StudentAcademicRecordRow {
     classSection: string;
     classGradeLevel: number;
     adviserName: string;
+    numQuarters?: number | null;
 }
 
 // Frozen per-subject grades. The subject is stored as a name/code SNAPSHOT
