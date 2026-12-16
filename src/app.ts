@@ -1,5 +1,6 @@
 import dotenv from "dotenv";
 import getEnv from "./helper/getEnv.js";
+dotenv.config();
 
 const isProduction = process.env.NODE_ENV === "production";
 
@@ -48,9 +49,7 @@ import DashboardRoutes from "./routes/dashboard.js";
 import AmendmentRoutes from "./routes/amendments.js";
 import ActivityAuditRoutes from "./routes/activityAudit.js";
 
-
 const app: Express = express();
-
 
 app.use(express.json());
 app.use(cors({
