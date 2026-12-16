@@ -4,7 +4,7 @@ import getEnv from "./helper/getEnv.js";
 const isProduction = process.env.NODE_ENV === "production";
 
 dotenv.config({
-    path: isProduction ? ".env.production" : ".env",
+    path: isProduction ? ".env" : ".env.example",
 });
 
 import express from "express";
