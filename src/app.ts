@@ -6,6 +6,7 @@ const isProduction = process.env.NODE_ENV === "production";
 
 dotenv.config({
     path: isProduction ? ".env" : ".env.example",
+    override: true
 });
 
 import express from "express";
@@ -51,9 +52,11 @@ import ActivityAuditRoutes from "./routes/activityAudit.js";
 
 const app: Express = express();
 
+const CLIENT_ORIGIN = getEnv("CLIENT_ORIGIN")
+
 app.use(express.json());
 app.use(cors({
-    origin: getEnv("CLIENT_ORIGIN"),
+    origin: CLIENT_ORIGIN,
     credentials: true,
 }));
 app.use(cookieParser());
