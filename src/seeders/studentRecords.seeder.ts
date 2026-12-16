@@ -3,16 +3,12 @@ dotenv.config();
 
 import type { PoolConnection, ResultSetHeader } from "mysql2/promise";
 import { getDBPoolConnection } from "../config/database.js";
-import { findOrCreateClassroom } from "./classrooms.seeder.js";
+import { CLASSROOM_SEEDS, findOrCreateClassroom } from "./classrooms.seeder.js";
+import { FACULTY_SEEDS, formatFacultyName } from "./faculties.seeder.js";
 import { findOrCreateSchoolYear } from "./schoolYears.seeder.js";
-import { findOrCreateSubject } from "./subjects.seeder.js";
-import {
-    hashDefaultPassword,
-    replaceEnrollmentRecordForSchoolYear,
-    runIfDirectCli,
-    sql,
-    upsertStudentAccountAndProfile,
-} from "./utils.js";
+import { ensureSampleStudentsSeeded, SAMPLE_STUDENTS } from "./students.seeder.js";
+import { ensureSubjectsExist, SUBJECT_SEEDS } from "./subjects.seeder.js";
+import { replaceEnrollmentRecordForSchoolYear, runIfDirectCli, sql } from "./utils.js";
 
 export interface StudentRecordSeedSubject {
     name: string;
@@ -28,48 +24,27 @@ export interface StudentRecordYearEntry {
     startYear: string;
     endYear: string;
     numQuarters: 3 | 4;
-    section: string;
-    gradeLevel: number;
-    adviserName: string;
+    classroomIdx: number;
+    adviserIdx: number;
     dateEnrolled: string;
     subjects: StudentRecordSeedSubject[];
 }
 
-export interface StudentWithRecordsSeed {
+export interface LinkedStudentRecordPlan {
     lrn: string;
-    email: string;
-    firstname: string;
-    middlename: string;
-    lastname: string;
-    suffix: string | null;
-    birthdate: string;
-    sex: "Male" | "Female";
-    birthplace: string;
-    permanentAddress: string;
-    religion: string;
-    contactNumber: string;
-    guardianName: string;
-    guardianRelation: string;
-    guardianContact: string;
-    guardianOccupation: string;
     records: StudentRecordYearEntry[];
 }
 
-const CORE_SUBJECTS: readonly { name: string; code: string; unit: number }[] = [
-    { name: "Mathematics", code: "MATH101", unit: 3 },
-    { name: "English", code: "ENG101", unit: 3 },
-    { name: "Science", code: "SCI101", unit: 3 },
-    { name: "Filipino", code: "FIL101", unit: 3 },
-    { name: "Araling Panlipunan", code: "AP101", unit: 3 },
-];
+const CORE_SUBJECT_CODES = SUBJECT_SEEDS.slice(0, 5).map((s) => s.code);
 
 function buildSubjects(baseScore: number, numQuarters: 3 | 4, offset: number): StudentRecordSeedSubject[] {
-    return CORE_SUBJECTS.map((subj, idx) => {
+    return CORE_SUBJECT_CODES.map((code, idx) => {
+        const subj = SUBJECT_SEEDS[idx]!;
         const shift = ((offset + idx) % 5) - 2;
         const clamp = (val: number) => Math.max(75, Math.min(99, val));
         return {
             name: subj.name,
-            code: subj.code,
+            code,
             unit: subj.unit,
             q1: clamp(baseScore + shift),
             q2: clamp(baseScore + shift + 1),
@@ -80,35 +55,23 @@ function buildSubjects(baseScore: number, numQuarters: 3 | 4, offset: number): S
 }
 
 /**
- * 12 students with frozen multi-year / multi-grade student academic records
- * spanning both 3-quarter (SY 2024-2025) and 4-quarter (SY 2025-2026) periods.
+ * Historical academic records linked directly to:
+ *  - `SAMPLE_STUDENTS[0..11]` from `students.seeder.ts` (LRN `123456789001`..`123456789012`)
+ *  - `CLASSROOM_SEEDS` from `classrooms.seeder.ts`
+ *  - `FACULTY_SEEDS` advisers from `faculties.seeder.ts`
+ *  - `SUBJECT_SEEDS` subjects from `subjects.seeder.ts`
+ * Spans both 3-quarter (SY 2024–2025) and 4-quarter (SY 2025–2026) periods.
  */
-export const STUDENT_RECORD_SEEDS: readonly StudentWithRecordsSeed[] = [
+export const STUDENT_RECORD_PLANS: readonly LinkedStudentRecordPlan[] = [
     {
-        lrn: "123457000001",
-        email: "rafael.alcantara@student.edu",
-        firstname: "Rafael",
-        middlename: "M.",
-        lastname: "Alcantara",
-        suffix: null,
-        birthdate: "2012-04-12",
-        sex: "Male",
-        birthplace: "Manila",
-        permanentAddress: "14 Mabini St, Ermita, Manila",
-        religion: "Roman Catholic",
-        contactNumber: "0917-300-0001",
-        guardianName: "Elena Alcantara",
-        guardianRelation: "Mother",
-        guardianContact: "0917-400-0001",
-        guardianOccupation: "Nurse",
+        lrn: SAMPLE_STUDENTS[0]!.lrn, // Alex Garcia
         records: [
             {
                 startYear: "2024",
                 endYear: "2025",
                 numQuarters: 3,
-                section: "Ruby",
-                gradeLevel: 7,
-                adviserName: "Maria L. Santos",
+                classroomIdx: 0, // Section A - G7
+                adviserIdx: 0,   // Juan M. Dela Cruz
                 dateEnrolled: "2024-07-15",
                 subjects: buildSubjects(89, 3, 1),
             },
@@ -116,39 +79,22 @@ export const STUDENT_RECORD_SEEDS: readonly StudentWithRecordsSeed[] = [
                 startYear: "2025",
                 endYear: "2026",
                 numQuarters: 4,
-                section: "Emerald",
-                gradeLevel: 8,
-                adviserName: "Carlos R. Reyes",
+                classroomIdx: 2, // Section C - G8
+                adviserIdx: 2,   // Carlos R. Reyes Jr.
                 dateEnrolled: "2025-06-16",
                 subjects: buildSubjects(91, 4, 2),
             },
         ],
     },
     {
-        lrn: "123457000002",
-        email: "camille.bautista@student.edu",
-        firstname: "Camille",
-        middlename: "D.",
-        lastname: "Bautista",
-        suffix: null,
-        birthdate: "2012-08-19",
-        sex: "Female",
-        birthplace: "Quezon City",
-        permanentAddress: "28 Katipunan Ave, Quezon City",
-        religion: "Roman Catholic",
-        contactNumber: "0917-300-0002",
-        guardianName: "Marco Bautista",
-        guardianRelation: "Father",
-        guardianContact: "0917-400-0002",
-        guardianOccupation: "Accountant",
+        lrn: SAMPLE_STUDENTS[1]!.lrn, // Beatriz Mercado
         records: [
             {
                 startYear: "2024",
                 endYear: "2025",
                 numQuarters: 3,
-                section: "Ruby",
-                gradeLevel: 7,
-                adviserName: "Maria L. Santos",
+                classroomIdx: 0,
+                adviserIdx: 0,
                 dateEnrolled: "2024-07-15",
                 subjects: buildSubjects(92, 3, 3),
             },
@@ -156,39 +102,22 @@ export const STUDENT_RECORD_SEEDS: readonly StudentWithRecordsSeed[] = [
                 startYear: "2025",
                 endYear: "2026",
                 numQuarters: 4,
-                section: "Emerald",
-                gradeLevel: 8,
-                adviserName: "Carlos R. Reyes",
+                classroomIdx: 2,
+                adviserIdx: 2,
                 dateEnrolled: "2025-06-16",
                 subjects: buildSubjects(94, 4, 4),
             },
         ],
     },
     {
-        lrn: "123457000003",
-        email: "gabriel.cruz@student.edu",
-        firstname: "Gabriel",
-        middlename: "P.",
-        lastname: "Cruz",
-        suffix: null,
-        birthdate: "2012-11-03",
-        sex: "Male",
-        birthplace: "Pasig",
-        permanentAddress: "92 Ortigas Ext, Pasig City",
-        religion: "Christian",
-        contactNumber: "0917-300-0003",
-        guardianName: "Lorna Cruz",
-        guardianRelation: "Mother",
-        guardianContact: "0917-400-0003",
-        guardianOccupation: "Pharmacist",
+        lrn: SAMPLE_STUDENTS[2]!.lrn, // Carlo Mendoza
         records: [
             {
                 startYear: "2024",
                 endYear: "2025",
                 numQuarters: 3,
-                section: "Ruby",
-                gradeLevel: 7,
-                adviserName: "Maria L. Santos",
+                classroomIdx: 1, // Section B - G7
+                adviserIdx: 1,   // Maria L. Santos
                 dateEnrolled: "2024-07-15",
                 subjects: buildSubjects(84, 3, 2),
             },
@@ -196,39 +125,22 @@ export const STUDENT_RECORD_SEEDS: readonly StudentWithRecordsSeed[] = [
                 startYear: "2025",
                 endYear: "2026",
                 numQuarters: 4,
-                section: "Emerald",
-                gradeLevel: 8,
-                adviserName: "Carlos R. Reyes",
+                classroomIdx: 3, // Section D - G8
+                adviserIdx: 3,   // Ana P. Gonzales
                 dateEnrolled: "2025-06-16",
                 subjects: buildSubjects(86, 4, 1),
             },
         ],
     },
     {
-        lrn: "123457000004",
-        email: "danica.dimaculangan@student.edu",
-        firstname: "Danica",
-        middlename: "R.",
-        lastname: "Dimaculangan",
-        suffix: null,
-        birthdate: "2011-02-27",
-        sex: "Female",
-        birthplace: "Makati",
-        permanentAddress: "51 Ayala Ave, Makati City",
-        religion: "Roman Catholic",
-        contactNumber: "0917-300-0004",
-        guardianName: "Ramon Dimaculangan",
-        guardianRelation: "Father",
-        guardianContact: "0917-400-0004",
-        guardianOccupation: "Architect",
+        lrn: SAMPLE_STUDENTS[3]!.lrn, // Diana Lorenzo
         records: [
             {
                 startYear: "2024",
                 endYear: "2025",
                 numQuarters: 3,
-                section: "Emerald",
-                gradeLevel: 8,
-                adviserName: "Carlos R. Reyes",
+                classroomIdx: 2,
+                adviserIdx: 2,
                 dateEnrolled: "2024-07-15",
                 subjects: buildSubjects(90, 3, 4),
             },
@@ -236,39 +148,22 @@ export const STUDENT_RECORD_SEEDS: readonly StudentWithRecordsSeed[] = [
                 startYear: "2025",
                 endYear: "2026",
                 numQuarters: 4,
-                section: "Sapphire",
-                gradeLevel: 9,
-                adviserName: "Ana P. Gonzales",
+                classroomIdx: 4, // Section E - G9
+                adviserIdx: 4,   // Pedro S. Ramos
                 dateEnrolled: "2025-06-16",
                 subjects: buildSubjects(91, 4, 3),
             },
         ],
     },
     {
-        lrn: "123457000005",
-        email: "ethan.evangelista@student.edu",
-        firstname: "Ethan",
-        middlename: "L.",
-        lastname: "Evangelista",
-        suffix: null,
-        birthdate: "2011-06-14",
-        sex: "Male",
-        birthplace: "Marikina",
-        permanentAddress: "77 Shoe Ave, Marikina City",
-        religion: "Roman Catholic",
-        contactNumber: "0917-300-0005",
-        guardianName: "Grace Evangelista",
-        guardianRelation: "Mother",
-        guardianContact: "0917-400-0005",
-        guardianOccupation: "Small Business Owner",
+        lrn: SAMPLE_STUDENTS[4]!.lrn, // Eduardo Silva
         records: [
             {
                 startYear: "2024",
                 endYear: "2025",
                 numQuarters: 3,
-                section: "Emerald",
-                gradeLevel: 8,
-                adviserName: "Carlos R. Reyes",
+                classroomIdx: 2,
+                adviserIdx: 2,
                 dateEnrolled: "2024-07-15",
                 subjects: buildSubjects(87, 3, 0),
             },
@@ -276,39 +171,22 @@ export const STUDENT_RECORD_SEEDS: readonly StudentWithRecordsSeed[] = [
                 startYear: "2025",
                 endYear: "2026",
                 numQuarters: 4,
-                section: "Sapphire",
-                gradeLevel: 9,
-                adviserName: "Ana P. Gonzales",
+                classroomIdx: 4,
+                adviserIdx: 4,
                 dateEnrolled: "2025-06-16",
                 subjects: buildSubjects(88, 4, 2),
             },
         ],
     },
     {
-        lrn: "123457000006",
-        email: "fiona.fernandez@student.edu",
-        firstname: "Fiona",
-        middlename: "T.",
-        lastname: "Fernandez",
-        suffix: null,
-        birthdate: "2010-09-08",
-        sex: "Female",
-        birthplace: "Taguig",
-        permanentAddress: "305 BGC High St, Taguig City",
-        religion: "Christian",
-        contactNumber: "0917-300-0006",
-        guardianName: "Victor Fernandez",
-        guardianRelation: "Father",
-        guardianContact: "0917-400-0006",
-        guardianOccupation: "Software Engineer",
+        lrn: SAMPLE_STUDENTS[5]!.lrn, // Francesca Cruz
         records: [
             {
                 startYear: "2024",
                 endYear: "2025",
                 numQuarters: 3,
-                section: "Sapphire",
-                gradeLevel: 9,
-                adviserName: "Ana P. Gonzales",
+                classroomIdx: 4,
+                adviserIdx: 4,
                 dateEnrolled: "2024-07-15",
                 subjects: buildSubjects(93, 3, 1),
             },
@@ -316,189 +194,92 @@ export const STUDENT_RECORD_SEEDS: readonly StudentWithRecordsSeed[] = [
                 startYear: "2025",
                 endYear: "2026",
                 numQuarters: 4,
-                section: "Diamond",
-                gradeLevel: 10,
-                adviserName: "Pedro S. Ramos",
+                classroomIdx: 6, // Section G - G10
+                adviserIdx: 6,   // Miguel D. Angeles III
                 dateEnrolled: "2025-06-16",
                 subjects: buildSubjects(95, 4, 0),
             },
         ],
     },
     {
-        lrn: "123457000007",
-        email: "ivan.gutierrez@student.edu",
-        firstname: "Ivan",
-        middlename: "C.",
-        lastname: "Gutierrez",
-        suffix: "Jr.",
-        birthdate: "2012-01-25",
-        sex: "Male",
-        birthplace: "Caloocan",
-        permanentAddress: "19 Samson Rd, Caloocan City",
-        religion: "Roman Catholic",
-        contactNumber: "0917-300-0007",
-        guardianName: "Teresa Gutierrez",
-        guardianRelation: "Mother",
-        guardianContact: "0917-400-0007",
-        guardianOccupation: "Teacher",
+        lrn: SAMPLE_STUDENTS[6]!.lrn, // Gabriel Torres II
         records: [
             {
                 startYear: "2025",
                 endYear: "2026",
                 numQuarters: 4,
-                section: "Ruby",
-                gradeLevel: 7,
-                adviserName: "Maria L. Santos",
+                classroomIdx: 0,
+                adviserIdx: 0,
                 dateEnrolled: "2025-06-16",
                 subjects: buildSubjects(85, 4, 3),
             },
         ],
     },
     {
-        lrn: "123457000008",
-        email: "jasmine.hernandez@student.edu",
-        firstname: "Jasmine",
-        middlename: "V.",
-        lastname: "Hernandez",
-        suffix: null,
-        birthdate: "2012-05-30",
-        sex: "Female",
-        birthplace: "Mandaluyong",
-        permanentAddress: "64 Shaw Blvd, Mandaluyong City",
-        religion: "Roman Catholic",
-        contactNumber: "0917-300-0008",
-        guardianName: "Noel Hernandez",
-        guardianRelation: "Father",
-        guardianContact: "0917-400-0008",
-        guardianOccupation: "Electrician",
+        lrn: SAMPLE_STUDENTS[7]!.lrn, // Hannah Aguilar
         records: [
             {
                 startYear: "2025",
                 endYear: "2026",
                 numQuarters: 4,
-                section: "Ruby",
-                gradeLevel: 7,
-                adviserName: "Maria L. Santos",
+                classroomIdx: 1,
+                adviserIdx: 1,
                 dateEnrolled: "2025-06-16",
                 subjects: buildSubjects(91, 4, 4),
             },
         ],
     },
     {
-        lrn: "123457000009",
-        email: "kevin.ignacio@student.edu",
-        firstname: "Kevin",
-        middlename: "A.",
-        lastname: "Ignacio",
-        suffix: null,
-        birthdate: "2011-07-11",
-        sex: "Male",
-        birthplace: "Paranaque",
-        permanentAddress: "210 Sucat Rd, Paranaque City",
-        religion: "Iglesia ni Cristo",
-        contactNumber: "0917-300-0009",
-        guardianName: "Rosario Ignacio",
-        guardianRelation: "Mother",
-        guardianContact: "0917-400-0009",
-        guardianOccupation: "Sales Manager",
+        lrn: SAMPLE_STUDENTS[8]!.lrn, // Ivan Delos Santos
         records: [
             {
                 startYear: "2025",
                 endYear: "2026",
                 numQuarters: 4,
-                section: "Emerald",
-                gradeLevel: 8,
-                adviserName: "Carlos R. Reyes",
+                classroomIdx: 2,
+                adviserIdx: 2,
                 dateEnrolled: "2025-06-16",
                 subjects: buildSubjects(83, 4, 1),
             },
         ],
     },
     {
-        lrn: "123457000010",
-        email: "leah.javier@student.edu",
-        firstname: "Leah",
-        middlename: "B.",
-        lastname: "Javier",
-        suffix: null,
-        birthdate: "2010-12-02",
-        sex: "Female",
-        birthplace: "San Juan",
-        permanentAddress: "45 N. Domingo St, San Juan City",
-        religion: "Roman Catholic",
-        contactNumber: "0917-300-0010",
-        guardianName: "Eduardo Javier",
-        guardianRelation: "Father",
-        guardianContact: "0917-400-0010",
-        guardianOccupation: "Chef",
+        lrn: SAMPLE_STUDENTS[9]!.lrn, // Jasmine Romero
         records: [
             {
                 startYear: "2025",
                 endYear: "2026",
                 numQuarters: 4,
-                section: "Sapphire",
-                gradeLevel: 9,
-                adviserName: "Ana P. Gonzales",
+                classroomIdx: 4,
+                adviserIdx: 4,
                 dateEnrolled: "2025-06-16",
                 subjects: buildSubjects(89, 4, 2),
             },
         ],
     },
     {
-        lrn: "123457000011",
-        email: "miguel.lopez@student.edu",
-        firstname: "Miguel",
-        middlename: "E.",
-        lastname: "Lopez",
-        suffix: null,
-        birthdate: "2009-10-17",
-        sex: "Male",
-        birthplace: "Las Pinas",
-        permanentAddress: "88 Alabang-Zapote Rd, Las Pinas City",
-        religion: "Roman Catholic",
-        contactNumber: "0917-300-0011",
-        guardianName: "Sonia Lopez",
-        guardianRelation: "Mother",
-        guardianContact: "0917-400-0011",
-        guardianOccupation: "Administrative Officer",
+        lrn: SAMPLE_STUDENTS[10]!.lrn, // Christian Bautista
         records: [
             {
                 startYear: "2025",
                 endYear: "2026",
                 numQuarters: 4,
-                section: "Diamond",
-                gradeLevel: 10,
-                adviserName: "Pedro S. Ramos",
+                classroomIdx: 6,
+                adviserIdx: 6,
                 dateEnrolled: "2025-06-16",
                 subjects: buildSubjects(88, 4, 3),
             },
         ],
     },
     {
-        lrn: "123457000012",
-        email: "nadine.mendoza@student.edu",
-        firstname: "Nadine",
-        middlename: "F.",
-        lastname: "Mendoza",
-        suffix: null,
-        birthdate: "2009-03-22",
-        sex: "Female",
-        birthplace: "Valenzuela",
-        permanentAddress: "120 MacArthur Hwy, Valenzuela City",
-        religion: "Christian",
-        contactNumber: "0917-300-0012",
-        guardianName: "Arturo Mendoza",
-        guardianRelation: "Father",
-        guardianContact: "0917-400-0012",
-        guardianOccupation: "Civil Servant",
+        lrn: SAMPLE_STUDENTS[11]!.lrn, // Nicole Castillo
         records: [
             {
                 startYear: "2025",
                 endYear: "2026",
                 numQuarters: 4,
-                section: "Diamond",
-                gradeLevel: 10,
-                adviserName: "Pedro S. Ramos",
+                classroomIdx: 7, // Section H - G10
+                adviserIdx: 7,   // Rosa C. Lopez
                 dateEnrolled: "2025-06-16",
                 subjects: buildSubjects(92, 4, 4),
             },
@@ -507,9 +288,8 @@ export const STUDENT_RECORD_SEEDS: readonly StudentWithRecordsSeed[] = [
 ];
 
 /**
- * Seeds 12 students and 18 frozen academic records (`student_academic_records`,
- * `student_academic_record_subjects`, `student_academic_record_quarters`).
- * Safe to run repeatedly without creating duplicates.
+ * Ensures the linked students, classrooms, subjects, and school years exist,
+ * then seeds 18 complete historical `student_academic_records` across 12 students.
  */
 export async function seedStudentsAndRecords(
     existingConn?: PoolConnection
@@ -523,30 +303,34 @@ export async function seedStudentsAndRecords(
             await connection.beginTransaction();
         }
 
-        console.log(`Seeding ${STUDENT_RECORD_SEEDS.length} students and their academic records...`);
-        const passwordHash = await hashDefaultPassword();
+        const linkedStudents = SAMPLE_STUDENTS.slice(0, STUDENT_RECORD_PLANS.length);
+        console.log(
+            `Seeding historical academic records for ${linkedStudents.length} students from students.seeder...`
+        );
 
-        const subjectIdByCode = new Map<string, number>();
-        for (const subj of CORE_SUBJECTS) {
-            const subjectId = await findOrCreateSubject(connection, subj.name, subj.code, subj.unit);
-            subjectIdByCode.set(subj.code, subjectId);
-        }
+        const { studentIdByLrn } = await ensureSampleStudentsSeeded(connection, linkedStudents);
+        const subjectIdByCode = await ensureSubjectsExist(connection, CORE_SUBJECT_CODES);
 
         let studentsProcessed = 0;
         let recordsCreated = 0;
 
-        for (const entry of STUDENT_RECORD_SEEDS) {
-            const { studentId } = await upsertStudentAccountAndProfile(connection, entry, passwordHash);
+        for (const plan of STUDENT_RECORD_PLANS) {
+            const studentId = studentIdByLrn.get(plan.lrn);
+            if (!studentId) {
+                throw new Error(`Missing seeded studentId for LRN ${plan.lrn}`);
+            }
             studentsProcessed += 1;
 
-            for (const rec of entry.records) {
+            for (const rec of plan.records) {
+                const classroom = CLASSROOM_SEEDS[rec.classroomIdx]!;
+                const adviserName = formatFacultyName(FACULTY_SEEDS[rec.adviserIdx]!);
                 const schoolYearId = await findOrCreateSchoolYear(connection, rec.startYear, rec.endYear, {
                     isActive: 0,
                     status: "completed",
                     numQuarters: rec.numQuarters,
                     currentQuarter: rec.numQuarters,
                 });
-                const classId = await findOrCreateClassroom(connection, rec.section, rec.gradeLevel);
+                const classId = await findOrCreateClassroom(connection, classroom.section, classroom.gradeLevel);
 
                 await replaceEnrollmentRecordForSchoolYear(connection, studentId, schoolYearId);
 
@@ -559,7 +343,7 @@ export async function seedStudentsAndRecords(
                 const [recRes] = await connection.execute<ResultSetHeader>(
                     `INSERT INTO student_academic_records(enrollmentId, classSection, classGradeLevel, adviserName, numQuarters)
                      VALUES(?,?,?,?,?)`,
-                    sql(enrollmentId, rec.section, rec.gradeLevel, rec.adviserName, rec.numQuarters)
+                    sql(enrollmentId, classroom.section, classroom.gradeLevel, adviserName, rec.numQuarters)
                 );
                 const recordId = recRes.insertId;
 
@@ -596,14 +380,14 @@ export async function seedStudentsAndRecords(
             await connection.commit();
         }
 
-        console.log(`  ✓ Students seeded: ${studentsProcessed}`);
+        console.log(`  ✓ Linked students verified: ${studentsProcessed}`);
         console.log(`  ✓ Student academic records seeded: ${recordsCreated}`);
         return { studentsProcessed, recordsCreated };
     } catch (err) {
         if (ownsConnection) {
             await connection.rollback();
         }
-        console.error("Failed to seed students and student records:", err);
+        console.error("Failed to seed student records:", err);
         throw err;
     } finally {
         if (ownsConnection) {

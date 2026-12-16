@@ -32,23 +32,38 @@ export const MAPEH_COMPONENT_SEEDS: readonly { name: string; code: string; weigh
 
 export async function findOrCreateSubject(
     connection: PoolConnection,
-    name: string,
-    code: string,
-    unit: number
+    subj: Pick<SubjectSeedItem, "name" | "code" | "unit"> & { hasComponents?: boolean }
 ): Promise<number> {
     const [rows] = await connection.execute<RowDataPacket[]>(
         "SELECT id FROM subjects WHERE code = ? LIMIT 1",
-        [code]
+        [subj.code]
     );
     if (rows.length > 0) {
         return Number(rows[0]!.id);
     }
 
     const [res] = await connection.execute<ResultSetHeader>(
-        "INSERT INTO subjects(name, code, unit, hasComponents) VALUES(?,?,?,0)",
-        [name, code, unit]
+        "INSERT INTO subjects(name, code, unit, hasComponents) VALUES(?,?,?,?)",
+        [subj.name, subj.code, subj.unit, subj.hasComponents ? 1 : 0]
     );
     return res.insertId;
+}
+
+/** Ensures the given subject definitions exist and returns a `code -> subjectId` map. */
+export async function ensureSubjectsExist(
+    connection: PoolConnection,
+    codes: readonly string[]
+): Promise<Map<string, number>> {
+    const map = new Map<string, number>();
+    for (const code of codes) {
+        const def = SUBJECT_SEEDS.find((s) => s.code === code);
+        if (!def) {
+            throw new Error(`Unknown subject code "${code}" in seeder`);
+        }
+        const id = await findOrCreateSubject(connection, def);
+        map.set(code, id);
+    }
+    return map;
 }
 
 /** Seeds the 12 core curriculum subjects and MAPEH sub-components. */

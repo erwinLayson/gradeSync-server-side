@@ -3,7 +3,10 @@ import { LANDING_CONTENT_SEED } from "../constant/landingSeed.js";
 import { sql } from "./utils.js";
 
 /** Seeds `school_info`, global `academic_settings`, and `landing_content`. */
-export async function seedSchoolConfig(connection: PoolConnection): Promise<void> {
+export async function seedSchoolConfig(
+    connection: PoolConnection,
+    activeConfig: { currentQuarter: number; numQuarters: 3 | 4 } = { currentQuarter: 1, numQuarters: 4 }
+): Promise<void> {
     console.log("Seeding school_info...");
     await connection.execute(
         "INSERT INTO school_info(schoolId, name, district, division, region, principal, address) VALUES(?,?,?,?,?,?,?)",
@@ -20,7 +23,8 @@ export async function seedSchoolConfig(connection: PoolConnection): Promise<void
 
     console.log("Seeding academic_settings...");
     await connection.execute(
-        "INSERT INTO academic_settings(currentQuarter, numQuarters, enrollmentOpen, submissionsLocked) VALUES(1, 4, 1, 0)"
+        "INSERT INTO academic_settings(currentQuarter, numQuarters, enrollmentOpen, submissionsLocked) VALUES(?,?,1,0)",
+        sql(activeConfig.currentQuarter, activeConfig.numQuarters)
     );
 
     console.log("Seeding landing_content...");

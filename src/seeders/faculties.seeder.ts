@@ -1,8 +1,14 @@
 import type { PoolConnection, ResultSetHeader } from "mysql2/promise";
-import { CORE_ACCOUNT_EMAILS, FACULTY_EMAILS } from "./users.seeder.js";
 import { sql } from "./utils.js";
 
+export const CORE_ACCOUNT_EMAILS = {
+    admin: "admin@gradesync.edu",
+    developer: "dev@gradesync.edu",
+    register: "register@gradesync.edu",
+} as const;
+
 export interface FacultyProfileSeed {
+    email: string;
     firstname: string;
     middlename: string;
     lastname: string;
@@ -11,16 +17,16 @@ export interface FacultyProfileSeed {
 }
 
 export const FACULTY_SEEDS: readonly FacultyProfileSeed[] = [
-    { firstname: "Juan", middlename: "M.", lastname: "Dela Cruz", suffix: null, gender: "Male" },
-    { firstname: "Maria", middlename: "L.", lastname: "Santos", suffix: null, gender: "Female" },
-    { firstname: "Carlos", middlename: "R.", lastname: "Reyes", suffix: "Jr.", gender: "Male" },
-    { firstname: "Ana", middlename: "P.", lastname: "Gonzales", suffix: null, gender: "Female" },
-    { firstname: "Pedro", middlename: "S.", lastname: "Ramos", suffix: null, gender: "Male" },
-    { firstname: "Luz", middlename: "T.", lastname: "Villanueva", suffix: null, gender: "Female" },
-    { firstname: "Miguel", middlename: "D.", lastname: "Angeles", suffix: "III", gender: "Male" },
-    { firstname: "Rosa", middlename: "C.", lastname: "Lopez", suffix: null, gender: "Female" },
-    { firstname: "Antonio", middlename: "B.", lastname: "Flores", suffix: null, gender: "Male" },
-    { firstname: "Elena", middlename: "G.", lastname: "Garcia", suffix: null, gender: "Female" },
+    { email: "juan.delacruz@gradesync.edu", firstname: "Juan", middlename: "M.", lastname: "Dela Cruz", suffix: null, gender: "Male" },
+    { email: "maria.santos@gradesync.edu", firstname: "Maria", middlename: "L.", lastname: "Santos", suffix: null, gender: "Female" },
+    { email: "carlos.reyes@gradesync.edu", firstname: "Carlos", middlename: "R.", lastname: "Reyes", suffix: "Jr.", gender: "Male" },
+    { email: "ana.gonzales@gradesync.edu", firstname: "Ana", middlename: "P.", lastname: "Gonzales", suffix: null, gender: "Female" },
+    { email: "pedro.ramos@gradesync.edu", firstname: "Pedro", middlename: "S.", lastname: "Ramos", suffix: null, gender: "Male" },
+    { email: "luz.villanueva@gradesync.edu", firstname: "Luz", middlename: "T.", lastname: "Villanueva", suffix: null, gender: "Female" },
+    { email: "miguel.angeles@gradesync.edu", firstname: "Miguel", middlename: "D.", lastname: "Angeles", suffix: "III", gender: "Male" },
+    { email: "rosa.lopez@gradesync.edu", firstname: "Rosa", middlename: "C.", lastname: "Lopez", suffix: null, gender: "Female" },
+    { email: "antonio.flores@gradesync.edu", firstname: "Antonio", middlename: "B.", lastname: "Flores", suffix: null, gender: "Male" },
+    { email: "elena.garcia@gradesync.edu", firstname: "Elena", middlename: "G.", lastname: "Garcia", suffix: null, gender: "Female" },
 ];
 
 export const FACULTY_SUBJECT_ASSIGNMENT_PLAN: readonly [number, number[]][] = [
@@ -38,6 +44,11 @@ export const FACULTY_SUBJECT_ASSIGNMENT_PLAN: readonly [number, number[]][] = [
     [11, [2]],   // Literature → Carlos
 ];
 
+/** Formats a faculty profile into the display string frozen in academic records. */
+export function formatFacultyName(faculty: Pick<FacultyProfileSeed, "firstname" | "middlename" | "lastname" | "suffix">): string {
+    return `${faculty.firstname} ${faculty.middlename} ${faculty.lastname}${faculty.suffix ? ` ${faculty.suffix}` : ""}`;
+}
+
 /** Seeds teaching faculty profiles and the register staff profile. */
 export async function seedFaculties(
     connection: PoolConnection,
@@ -50,7 +61,7 @@ export async function seedFaculties(
         const t = FACULTY_SEEDS[i]!;
         const [result] = await connection.execute<ResultSetHeader>(
             "INSERT INTO faculties(email, firstname, middlename, lastname, suffix, gender, role, userId) VALUES(?,?,?,?,?,?,?,?)",
-            sql(FACULTY_EMAILS[i]!, t.firstname, t.middlename, t.lastname, t.suffix, t.gender, "teacher", facultyUserIds[i]!)
+            sql(t.email, t.firstname, t.middlename, t.lastname, t.suffix, t.gender, "teacher", facultyUserIds[i]!)
         );
         facultyIds.push(result.insertId);
     }

@@ -1,6 +1,6 @@
 import type { PoolConnection, ResultSetHeader } from "mysql2/promise";
 import { CLASSROOM_SEEDS, CLASS_SUBJECT_PLAN } from "./classrooms.seeder.js";
-import { FACULTY_SEEDS } from "./faculties.seeder.js";
+import { FACULTY_SEEDS, formatFacultyName } from "./faculties.seeder.js";
 import { sql } from "./utils.js";
 
 export function getStudentClassroomIndex(index: number, totalClassrooms: number): number {
@@ -58,14 +58,13 @@ export async function seedInitialStudentRecords(
     connection: PoolConnection,
     enrollmentIds: number[],
     classroomCount: number,
-    numQuarters = 4
+    numQuarters: 3 | 4
 ): Promise<number[]> {
     console.log("Seeding student_academic_records...");
     const recordIds: number[] = [];
     for (let i = 0; i < enrollmentIds.length; i += 1) {
         const ci = getStudentClassroomIndex(i, classroomCount);
-        const t = FACULTY_SEEDS[ci]!;
-        const adviserName = `${t.firstname} ${t.middlename} ${t.lastname}${t.suffix ? " " + t.suffix : ""}`;
+        const adviserName = formatFacultyName(FACULTY_SEEDS[ci]!);
         const [result] = await connection.execute<ResultSetHeader>(
             "INSERT INTO student_academic_records(enrollmentId, classSection, classGradeLevel, adviserName, numQuarters) VALUES(?,?,?,?,?)",
             sql(enrollmentIds[i]!, CLASSROOM_SEEDS[ci]!.section, CLASSROOM_SEEDS[ci]!.gradeLevel, adviserName, numQuarters)

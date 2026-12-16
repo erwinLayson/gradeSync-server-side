@@ -1,13 +1,15 @@
 import type { PoolConnection } from "mysql2/promise";
+import { DEMO_GRADEBOOK_ROOM_A_STUDENT_INDICES } from "./grades.seeder.js";
 import { sql } from "./utils.js";
 
-/** Seeds per-subject `student_attendance` demo records for Quarter 1. */
+/** Seeds per-subject `student_attendance` demo records for Quarter 1 matching gradebook students. */
 export async function seedAttendanceDemoData(
     connection: PoolConnection,
     csByClassSubject: Map<string, number>,
-    gradebookEnrollmentIds: number[]
+    enrollmentIds: number[]
 ): Promise<number> {
     console.log("Seeding student_attendance (per subject)...");
+    const gradebookEnrollmentIds = DEMO_GRADEBOOK_ROOM_A_STUDENT_INDICES.map((i) => enrollmentIds[i]!);
     let attendanceCount = 0;
     const attendanceDays = 8;
     const attendanceQuarter = 1;

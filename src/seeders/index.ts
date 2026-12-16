@@ -80,12 +80,12 @@ export async function seed(): Promise<void> {
         const studentIds = await seedStudentsBatch(connection, studentUserIds);
         const subjectIds = await seedSubjects(connection);
         const classroomIds = await seedClassrooms(connection);
-        const schoolYearIds = await seedSchoolYears(connection);
+        const { schoolYearIds, activeSchoolYearId, activeNumQuarters, activeCurrentQuarter } =
+            await seedSchoolYears(connection);
 
         await assignClassroomAdvisers(connection, facultyIds, classroomIds);
         const tsaIds = await seedFacultySubjectAssignments(connection, facultyIds, subjectIds);
 
-        const activeSchoolYearId = schoolYearIds[schoolYearIds.length - 1]!;
         const enrollmentIds = await seedEnrollments(connection, studentIds, classroomIds, activeSchoolYearId);
         const { csCount, csByClassSubject } = await seedClassSubjects(
             connection,
@@ -94,19 +94,24 @@ export async function seed(): Promise<void> {
             subjectIds
         );
         await seedEnrollmentDetails(connection, enrollmentIds, classroomIds.length, subjectIds);
-        const recordIds = await seedInitialStudentRecords(connection, enrollmentIds, classroomIds.length);
+        const recordIds = await seedInitialStudentRecords(
+            connection,
+            enrollmentIds,
+            classroomIds.length,
+            activeNumQuarters
+        );
 
         const { weightsCount, assessmentCount, scoreCount } = await seedGradingDemoData(
             connection,
             csByClassSubject,
             enrollmentIds
         );
-        const attendanceCount = await seedAttendanceDemoData(connection, csByClassSubject, [
-            enrollmentIds[0]!,
-            enrollmentIds[5]!,
-        ]);
+        const attendanceCount = await seedAttendanceDemoData(connection, csByClassSubject, enrollmentIds);
 
-        await seedSchoolConfig(connection);
+        await seedSchoolConfig(connection, {
+            currentQuarter: activeCurrentQuarter,
+            numQuarters: activeNumQuarters,
+        });
         const pdfResult = await seedPdfHistory(connection);
         const extraRecordResult = await seedStudentsAndRecords(connection);
 
@@ -117,15 +122,11 @@ export async function seed(): Promise<void> {
         console.log("\n==========================================");
         console.log("  SEED COMPLETE!");
         console.log("==========================================");
-        console.log(
-            `  Users:                      ${3 + facultyIds.length + studentIds.length + 1 + extraRecordResult.studentsProcessed}`
-        );
+        console.log(`  Users:                      ${3 + facultyIds.length + studentIds.length + 1}`);
         console.log(`  Faculties:                  ${facultyIds.length + 1} (${facultyIds.length} teachers + 1 register)`);
-        console.log(
-            `  Students:                   ${studentIds.length + 1 + extraRecordResult.studentsProcessed}`
-        );
+        console.log(`  Students:                   ${studentIds.length + 1}`);
         console.log(`  Subjects:                   ${subjectIds.length}`);
-        console.log(`  Classrooms:                 ${classroomIds.length} (+ multi-year record classrooms)`);
+        console.log(`  Classrooms:                 ${classroomIds.length}`);
         console.log(`  Schoolyears:                ${schoolYearIds.length}`);
         console.log(`  TSA assignments:            ${tsaIds.flat().length}`);
         console.log(

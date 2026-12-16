@@ -3,9 +3,40 @@ dotenv.config();
 
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getDBPoolConnection } from "../config/database.js";
-import { SAMPLE_STUDENTS } from "../constant/sampleStudents.js";
+import { SAMPLE_STUDENTS, type SampleStudent } from "../constant/sampleStudents.js";
 import { CLASSROOM_SEEDS } from "./classrooms.seeder.js";
+import { FACULTY_SEEDS, formatFacultyName } from "./faculties.seeder.js";
+import { ACTIVE_SCHOOL_YEAR_SPEC, findOrCreateSchoolYear } from "./schoolYears.seeder.js";
+import { ensureSubjectsExist, SUBJECT_SEEDS } from "./subjects.seeder.js";
 import { hashDefaultPassword, runIfDirectCli, sql, upsertStudentAccountAndProfile } from "./utils.js";
+
+export { SAMPLE_STUDENTS };
+
+/**
+ * Ensures the given sample students exist in `users` and `students`, returning
+ * a lookup map of `lrn -> studentId` so dependent seeders attach directly to
+ * the exact students seeded here.
+ */
+export async function ensureSampleStudentsSeeded(
+    connection: PoolConnection,
+    students: readonly SampleStudent[] = SAMPLE_STUDENTS
+): Promise<{ studentIdByLrn: Map<string, number>; newlyAdded: number }> {
+    const defaultHash = await hashDefaultPassword();
+    const studentIdByLrn = new Map<string, number>();
+    let newlyAdded = 0;
+
+    for (const s of students) {
+        const { studentId, newlyAdded: isNew } = await upsertStudentAccountAndProfile(
+            connection,
+            s,
+            defaultHash
+        );
+        studentIdByLrn.set(s.lrn, studentId);
+        if (isNew) newlyAdded += 1;
+    }
+
+    return { studentIdByLrn, newlyAdded };
+}
 
 /** Seeds all `SAMPLE_STUDENTS` rows during a full master seed reset. */
 export async function seedStudentsBatch(
@@ -59,22 +90,34 @@ export async function seedStudentsOnly(): Promise<{ totalProcessed: number; newl
         await connection.beginTransaction();
         console.log(`Starting seed of sample student data (dataset size: ${SAMPLE_STUDENTS.length})...`);
 
-        // 1. Get or create active school year
+        // 1. Get active school year or create the configured active term from schoolYears.seeder
         const [syRows] = await connection.execute<RowDataPacket[]>(
-            "SELECT id FROM schoolyear WHERE isActive = 1 ORDER BY id DESC LIMIT 1"
+            "SELECT id, numQuarters FROM schoolyear WHERE isActive = 1 ORDER BY id DESC LIMIT 1"
         );
         let activeSyId: number;
+        let activeNumQuarters: number;
         if (syRows.length === 0) {
-            console.log("No active school year found. Creating default 2024-2025 school year...");
-            const [syRes] = await connection.execute<ResultSetHeader>(
-                "INSERT INTO schoolyear(startYear, endYear, isActive, status, numQuarters, currentQuarter) VALUES('2024','2025',1,'ongoing',4,1)"
+            console.log(
+                `No active school year found. Creating SY ${ACTIVE_SCHOOL_YEAR_SPEC.startYear}-${ACTIVE_SCHOOL_YEAR_SPEC.endYear}...`
             );
-            activeSyId = syRes.insertId;
+            activeSyId = await findOrCreateSchoolYear(
+                connection,
+                ACTIVE_SCHOOL_YEAR_SPEC.startYear,
+                ACTIVE_SCHOOL_YEAR_SPEC.endYear,
+                {
+                    isActive: 1,
+                    status: ACTIVE_SCHOOL_YEAR_SPEC.status,
+                    numQuarters: ACTIVE_SCHOOL_YEAR_SPEC.numQuarters,
+                    currentQuarter: ACTIVE_SCHOOL_YEAR_SPEC.currentQuarter,
+                }
+            );
+            activeNumQuarters = ACTIVE_SCHOOL_YEAR_SPEC.numQuarters;
         } else {
             activeSyId = Number(syRows[0]!.id);
+            activeNumQuarters = Number(syRows[0]!.numQuarters ?? ACTIVE_SCHOOL_YEAR_SPEC.numQuarters);
         }
 
-        // 2. Fetch or seed default classrooms
+        // 2. Fetch existing classrooms or create from CLASSROOM_SEEDS
         const [classroomRows] = await connection.execute<RowDataPacket[]>(
             "SELECT id, section, gradeLevel FROM classrooms ORDER BY gradeLevel ASC, section ASC"
         );
@@ -96,7 +139,7 @@ export async function seedStudentsOnly(): Promise<{ totalProcessed: number; newl
             }
         }
 
-        // 3. Fetch advisers per classroom
+        // 3. Fetch advisers per classroom (falling back cleanly to FACULTY_SEEDS)
         const [adviserRows] = await connection.execute<RowDataPacket[]>(`
           SELECT c.id AS classId, f.firstname, f.middlename, f.lastname, f.suffix
           FROM classrooms c
@@ -104,24 +147,27 @@ export async function seedStudentsOnly(): Promise<{ totalProcessed: number; newl
         `);
         const adviserMap = new Map<number, string>();
         for (const row of adviserRows) {
-            const name = `${row.firstname} ${row.middlename} ${row.lastname}${row.suffix ? " " + row.suffix : ""}`;
-            adviserMap.set(Number(row.classId), name);
+            adviserMap.set(
+                Number(row.classId),
+                formatFacultyName({
+                    firstname: String(row.firstname),
+                    middlename: String(row.middlename),
+                    lastname: String(row.lastname),
+                    suffix: row.suffix ? String(row.suffix) : null,
+                })
+            );
         }
 
-        const [subjectRows] = await connection.execute<RowDataPacket[]>("SELECT id FROM subjects LIMIT 5");
-        const subjectIds = subjectRows.map((r) => Number(r.id));
+        // 4. Ensure core subjects exist cleanly from subjects.seeder
+        const coreCodes = SUBJECT_SEEDS.slice(0, 5).map((s) => s.code);
+        const subjectMap = await ensureSubjectsExist(connection, coreCodes);
+        const subjectIds = coreCodes.map((code) => subjectMap.get(code)!);
 
-        const defaultHash = await hashDefaultPassword();
-        let newlyAdded = 0;
+        const { studentIdByLrn, newlyAdded } = await ensureSampleStudentsSeeded(connection, SAMPLE_STUDENTS);
 
         for (let i = 0; i < SAMPLE_STUDENTS.length; i += 1) {
             const s = SAMPLE_STUDENTS[i]!;
-            const { studentId, newlyAdded: isNew } = await upsertStudentAccountAndProfile(
-                connection,
-                s,
-                defaultHash
-            );
-            if (isNew) newlyAdded += 1;
+            const studentId = studentIdByLrn.get(s.lrn)!;
 
             const classIdx = i < 10 ? i % Math.min(5, classrooms.length) : (i - 10) % classrooms.length;
             const targetClassroom = classrooms[classIdx]!;
@@ -145,10 +191,11 @@ export async function seedStudentsOnly(): Promise<{ totalProcessed: number; newl
                     );
                 }
 
-                const adviser = adviserMap.get(targetClassroom.id) || "Adviser";
+                const fallbackAdviser = formatFacultyName(FACULTY_SEEDS[classIdx % FACULTY_SEEDS.length]!);
+                const adviser = adviserMap.get(targetClassroom.id) ?? fallbackAdviser;
                 await connection.execute(
-                    "INSERT IGNORE INTO student_academic_records(enrollmentId, classSection, classGradeLevel, adviserName) VALUES(?,?,?,?)",
-                    sql(enrollmentId, targetClassroom.section, targetClassroom.gradeLevel, adviser)
+                    "INSERT IGNORE INTO student_academic_records(enrollmentId, classSection, classGradeLevel, adviserName, numQuarters) VALUES(?,?,?,?,?)",
+                    sql(enrollmentId, targetClassroom.section, targetClassroom.gradeLevel, adviser, activeNumQuarters)
                 );
             }
         }

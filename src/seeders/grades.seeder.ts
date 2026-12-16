@@ -3,6 +3,10 @@ import type { AssessmentType } from "../constant/assessment.js";
 import { submitStudentRecordService } from "../service/studentRecord.js";
 import { sql } from "./utils.js";
 
+/** Student indices in `SAMPLE_STUDENTS` whose active-term gradebook + attendance are populated. */
+export const DEMO_GRADEBOOK_ROOM_A_STUDENT_INDICES = [0, 5] as const;
+export const DEMO_GRADEBOOK_ROOM_B_STUDENT_INDICES = [1, 6] as const;
+
 interface AssessmentSeed {
     type: AssessmentType;
     title: string;
@@ -54,7 +58,9 @@ export async function seedGradingDemoData(
         );
     }
 
-    const gradebookEnrollmentIds: number[] = [enrollmentIds[0]!, enrollmentIds[5]!];
+    const roomAEnrollments = DEMO_GRADEBOOK_ROOM_A_STUDENT_INDICES.map((i) => enrollmentIds[i]!);
+    const roomBEnrollments = DEMO_GRADEBOOK_ROOM_B_STUDENT_INDICES.map((i) => enrollmentIds[i]!);
+
     const gradeSeeds: GradeSeed[] = [
         {
             classIdx: 0,
@@ -129,7 +135,7 @@ export async function seedGradingDemoData(
                 [27, 26],
                 [43, 41],
             ],
-            studentEnrollmentIds: [enrollmentIds[1]!, enrollmentIds[6]!],
+            studentEnrollmentIds: roomBEnrollments,
         },
         {
             classIdx: 1,
@@ -147,7 +153,7 @@ export async function seedGradingDemoData(
                 [26, 25],
                 [42, 40],
             ],
-            studentEnrollmentIds: [enrollmentIds[1]!, enrollmentIds[6]!],
+            studentEnrollmentIds: roomBEnrollments,
         },
         {
             classIdx: 0,
@@ -185,7 +191,7 @@ export async function seedGradingDemoData(
             assessmentCount += 1;
         }
 
-        const studentList = gradeSeed.studentEnrollmentIds ?? gradebookEnrollmentIds;
+        const studentList = gradeSeed.studentEnrollmentIds ?? roomAEnrollments;
         for (let ai = 0; ai < gradeSeed.assessments.length; ai += 1) {
             const row = gradeSeed.scores[ai];
             if (!row) continue;
@@ -212,9 +218,18 @@ export async function seedGradingSubmissions(
 ): Promise<number> {
     console.log("Seeding student-record submissions (via submit service)...");
     const submissionStates: { classId: number; enrollmentId: number; quarter: number; adviserId: number }[] = [
-        { classId: classroomIds[0]!, enrollmentId: enrollmentIds[0]!, quarter: 1, adviserId: facultyIds[0]! },
-        { classId: classroomIds[1]!, enrollmentId: enrollmentIds[1]!, quarter: 1, adviserId: facultyIds[1]! },
-        { classId: classroomIds[1]!, enrollmentId: enrollmentIds[6]!, quarter: 1, adviserId: facultyIds[1]! },
+        {
+            classId: classroomIds[0]!,
+            enrollmentId: enrollmentIds[DEMO_GRADEBOOK_ROOM_A_STUDENT_INDICES[0]]!,
+            quarter: 1,
+            adviserId: facultyIds[0]!,
+        },
+        ...DEMO_GRADEBOOK_ROOM_B_STUDENT_INDICES.map((idx) => ({
+            classId: classroomIds[1]!,
+            enrollmentId: enrollmentIds[idx]!,
+            quarter: 1,
+            adviserId: facultyIds[1]!,
+        })),
     ];
     for (const sub of submissionStates) {
         await submitStudentRecordService(sub.classId, sub.enrollmentId, sub.quarter, sub.adviserId);
