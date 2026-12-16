@@ -1,5 +1,11 @@
 import dotenv from "dotenv";
-dotenv.config();
+import getEnv from "./helper/getEnv.js";
+
+const isProduction = process.env.NODE_ENV === "production";
+
+dotenv.config({
+    path: isProduction ? ".env.production" : ".env",
+});
 
 import express from "express";
 import cors from "cors";
@@ -43,9 +49,6 @@ import AmendmentRoutes from "./routes/amendments.js";
 import ActivityAuditRoutes from "./routes/activityAudit.js";
 
 
-import getEnv from "./helper/getEnv.js";
-
-
 const app: Express = express();
 
 // Normalize the CORS allowlist: a browser Origin header never carries a
@@ -53,8 +56,7 @@ const app: Express = express();
 // silently never match. Trim whitespace and strip trailing slashes once here.
 const corsOrigins = [
     getEnv("LOCAL_CLIENT_ORG"),
-    getEnv("DEPLOY_CLIENT_ORG_1"),
-    getEnv("DEPLOY_CLIENT_ORG_2")
+    getEnv("DEPLOY_CLIENT_ORG"),
 ].map((origin) => origin.trim().replace(/\/+$/, ""));
 
 
