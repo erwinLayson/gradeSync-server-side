@@ -10,11 +10,12 @@
     "postinstall": "npx puppeteer browsers install chrome-headless-shell",
     "start": "node dist/server.js",
     "dev": "node dist/migrate.js && tsx watch src/server.ts",
-    "seed": "tsx src/seed.ts",
-    "seed:students": "tsx src/seed.ts --students-only",
-    "seed:pdf": "tsx src/seed.ts --pdf-only",
+    "seed": "tsx src/seeders/index.ts",
+    "seed:students": "tsx src/seeders/students.seeder.ts",
+    "seed:pdf": "tsx src/seeders/pdfHistory.seeder.ts",
+    "seed:student-records": "tsx src/seeders/studentRecords.seeder.ts",
     "migrate": "tsx src/migrate.ts",
-    "migrate:reset": "tsx src/migrate.ts --fresh && tsx src/seed.ts"
+    "migrate:reset": "tsx src/migrate.ts --fresh && tsx src/seeders/index.ts"
   },
   "keywords": [],
   "author": "",
