@@ -34,7 +34,7 @@ export function getDBPoolConnection() {
 
 export const checkDBConnection = async () => {
   const pool = getDBPoolConnection();
-  try { 
+  try {
     const connection = await pool.getConnection();
     console.log(`DB Connection success`);
 

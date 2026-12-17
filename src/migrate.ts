@@ -1,4 +1,11 @@
-import "dotenv/config";
+import dotenv from "dotenv";
+
+dotenv.config();
+
+const isProduction = process.env.NODE_ENV === "production";
+
+const envPath = isProduction ? ".env" : ".env.example";
+dotenv.config({ path: envPath, override: true });
 
 import { runMigrations } from "./migrations/runner.js";
 
