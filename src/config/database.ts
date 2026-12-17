@@ -16,6 +16,10 @@ export function getDBPoolConnection() {
       waitForConnections: true,
       connectionLimit: 10,
       queueLimit: 0,
+      enableKeepAlive: true,
+      keepAliveInitialDelay: 10000,
+      idleTimeout: 60000,
+      connectTimeout: 10000,
 
       // Check if in production mode 
       ...(getEnv('NODE_ENV') === 'production' && {
