@@ -1,699 +1,1026 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Student Permanent Record</title>
-    <% // Respect the school's configured number of grading periods (3 or 4) as fallback.
-       const defaultNq = Number(numQuarters) === 3 ? 3 : 4; %>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <% // Respect the school's configured number of grading periods (3 or 4) as fallback. const
+        defaultNq=Number(numQuarters)===3 ? 3 : 4; const semester2Chunks=[]; if (scholastic.semester2 &&
+        scholastic.semester2.length> 0) {
+        for (let i = 0; i < scholastic.semester2.length; i +=2) { semester2Chunks.push(scholastic.semester2.slice(i, i +
+            2)); } } %>
+            <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+            <style>
+                :root {
+                    --sf10-font-title: 12px;
+                    --sf10-font-section: 10.5px;
+                    --sf10-font-body: 10px;
+                    --sf10-font-sub: 9px;
+                    --sf10-space-xs: 4px;
+                    --sf10-space-sm: 6px;
+                    --sf10-space-md: 10px;
+                    --sf10-border: 1px solid #111827;
+                }
+
+                @page {
+                    size: 8.5in 13in;
+                    margin: 0.28in 0.35in;
+                }
+
+                * {
+                    box-sizing: border-box;
+                }
+
+                body {
+                    font-family: 'Times New Roman', Times, serif;
+                    font-size: var(--sf10-font-body);
+                    line-height: 1.25;
+                    color: #111827;
+                    margin: 0;
+                    padding: 0;
+                    -webkit-print-color-adjust: exact;
+                    print-color-adjust: exact;
+                }
+
+                .sf10-page {
+                    width: 100%;
+                    display: flex;
+                    flex-direction: column;
+                    gap: var(--sf10-space-sm);
+                }
+
+                .page-break,
+                .sf10-page+.sf10-page {
+                    page-break-before: always;
+                    break-before: page;
+                }
+
+                .sf10-header {
+                    display: flex;
+                    align-items: center;
+                    justify-content: space-between;
+                    gap: 16px;
+                    padding: 0 12px;
+                }
+
+                .sf10-logo {
+                    width: 52px;
+                    height: 52px;
+                    flex-shrink: 0;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+
+                .sf10-logo img {
+                    width: 100%;
+                    height: 100%;
+                    object-fit: contain;
+                }
+
+                .sf10-header-text {
+                    text-align: center;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    gap: 1px;
+                }
+
+                .sf10-header-text .sf10-country {
+                    font-size: var(--sf10-font-body);
+                }
+
+                .sf10-header-text h1 {
+                    font-size: var(--sf10-font-title);
+                    font-weight: 700;
+                    margin: 2px 0 0;
+                    line-height: 1.2;
+                }
+
+                .sf10-header-text .sf10-subtitle {
+                    font-size: var(--sf10-font-sub);
+                }
+
+                .sf10-box {
+                    border: var(--sf10-border);
+                }
+
+                .sf10-banner {
+                    width: 100%;
+                    background-color: #e5e7eb;
+                    text-align: center;
+                    font-size: var(--sf10-font-section);
+                    font-weight: 700;
+                    padding: 2px 6px;
+                    letter-spacing: 0.02em;
+                    border-bottom: var(--sf10-border);
+                }
+
+                .sf10-banner--standalone {
+                    border: var(--sf10-border);
+                }
+
+                .sf10-info-row {
+                    display: flex;
+                    align-items: baseline;
+                    justify-content: space-between;
+                    gap: 10px;
+                    padding: 3px 8px;
+                    font-size: var(--sf10-font-body);
+                }
+
+                .sf10-info-row--bordered {
+                    border-bottom: var(--sf10-border);
+                }
+
+                .sf10-field {
+                    display: flex;
+                    align-items: baseline;
+                    gap: 4px;
+                    min-width: 0;
+                }
+
+                .sf10-field--grow {
+                    flex: 1 1 0%;
+                }
+
+                .sf10-field-label {
+                    font-size: var(--sf10-font-sub);
+                    white-space: nowrap;
+                }
+
+                .sf10-field-value {
+                    font-size: var(--sf10-font-body);
+                    font-weight: 600;
+                    border-bottom: 1px solid #374151;
+                    min-width: 60px;
+                    padding: 0 4px;
+                    text-align: center;
+                    white-space: nowrap;
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                }
+
+                .sf10-field-value--plain {
+                    border-bottom: none;
+                    padding: 0;
+                    text-align: left;
+                }
+
+                .sf10-elig-grid {
+                    display: grid;
+                    grid-template-columns: 1.4fr 1fr 1fr;
+                    align-items: center;
+                    gap: 8px;
+                    padding: 3px 8px;
+                    font-size: var(--sf10-font-body);
+                }
+
+                .sf10-cred-grid {
+                    display: grid;
+                    grid-template-columns: 1.1fr 1.1fr 1.4fr;
+                    align-items: baseline;
+                    gap: 8px;
+                    padding: 2px 8px 3px;
+                    font-size: var(--sf10-font-body);
+                }
+
+                .sf10-record-block {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 2px;
+                    break-inside: avoid;
+                    page-break-inside: avoid;
+                }
+
+                .sf10-school-bar {
+                    display: flex;
+                    flex-wrap: wrap;
+                    justify-content: space-between;
+                    gap: 8px;
+                    border: var(--sf10-border);
+                    padding: 2px 8px;
+                    font-size: var(--sf10-font-body);
+                }
+
+                .sf10-school-bar-item {
+                    display: flex;
+                    gap: 4px;
+                    align-items: baseline;
+                }
+
+                table.sf10-table {
+                    width: 100%;
+                    border-collapse: collapse;
+                    table-layout: fixed;
+                    font-size: var(--sf10-font-body);
+                }
+
+                table.sf10-table td,
+                table.sf10-table th {
+                    border: var(--sf10-border);
+                    padding: 2px 5px;
+                    line-height: 1.2;
+                    vertical-align: middle;
+                    overflow-wrap: break-word;
+                }
+
+                table.sf10-table th {
+                    font-weight: 400;
+                    text-align: left;
+                }
+
+                .sf10-th-label {
+                    display: block;
+                    font-size: var(--sf10-font-sub);
+                    line-height: 1.15;
+                }
+
+                .sf10-th-value {
+                    display: block;
+                    font-size: var(--sf10-font-body);
+                    font-weight: 600;
+                    line-height: 1.2;
+                }
+
+                .sub-component-row td {
+                    font-size: var(--sf10-font-sub);
+                    color: #374151;
+                    padding: 1.5px 5px;
+                    line-height: 1.15;
+                }
+
+                .remedial-divider-tr td {
+                    background-color: #d1d5db;
+                    padding: 3px 0;
+                }
+
+                .remedial-classes-tr td {
+                    padding: 6px 5px;
+                }
+
+                .sf10-certification {
+                    border-top: 1px dashed #9ca3af;
+                    padding-top: 5px;
+                    margin-top: 2px;
+                    break-inside: avoid;
+                    page-break-inside: avoid;
+                    font-size: var(--sf10-font-body);
+                }
+
+                .sf10-cert-title {
+                    text-align: center;
+                    font-size: var(--sf10-font-section);
+                    font-weight: 700;
+                    margin: 0 0 4px;
+                    letter-spacing: 0.04em;
+                }
+
+                .sf10-cert-lines {
+                    display: flex;
+                    flex-direction: column;
+                    gap: 4px;
+                }
+
+                .sf10-cert-line {
+                    display: flex;
+                    flex-wrap: wrap;
+                    align-items: baseline;
+                    gap: 6px;
+                    line-height: 1.3;
+                }
+
+                .sf10-cert-blank {
+                    display: inline-block;
+                    border-bottom: 1px solid #111827;
+                    font-weight: 600;
+                    text-align: center;
+                    padding: 0 8px;
+                    min-width: 72px;
+                }
+
+                .sf10-cert-blank--wide {
+                    min-width: 120px;
+                }
+
+                .sf10-signers {
+                    display: flex;
+                    align-items: flex-end;
+                    justify-content: space-between;
+                    gap: 32px;
+                    padding: 24px 16px 0;
+                }
+
+                .sf10-signer-box,
+                .sf10-signers .school-head-signature-area {
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    min-width: 140px;
+                }
+
+                .sf10-signer-value {
+                    display: inline-block;
+                    min-width: 140px;
+                    text-align: center;
+                    font-weight: 600;
+                    font-size: var(--sf10-font-body);
+                    padding: 0 8px 2px;
+                    border-bottom: 1px solid #111827;
+                }
+
+                .sf10-signer-caption {
+                    font-size: var(--sf10-font-sub);
+                    text-align: center;
+                    padding-top: 2px;
+                }
+
+                /* SF10: overlay the saved signature cleanly above the printed principal
+           name without affecting surrounding text spacing. */
+                .school-head-signature-area {
+                    position: relative;
+                }
+
+                .school-head-signature-image {
+                    position: absolute;
+                    left: 50%;
+                    bottom: 100%;
+                    transform: translate(-50%, 38%);
+                    width: 34mm;
+                    height: 11mm;
+                    object-fit: contain;
+                    object-position: center bottom;
+                    pointer-events: none;
+                }
+
+                .text-xxs {
+                    font-size: var(--sf10-font-body);
+                }
+
+                .text-center {
+                    text-align: center !important;
+                }
+
+                .font-semibold {
+                    font-weight: 600;
+                }
+            </style>
 </head>
-<style>
-    :root {
-        --text-xx: 11.5px;
-    }
 
-    body {
-        font-family: 'Times New Roman', Times, serif;
-        font-size: 12pt;
-        padding: 0;
-        margin: 0;
-    }
-
-    .page-break {
-        page-break-before: always;
-        margin-top: 2rem;
-    }
-
-    .text-xxs {
-        font-size: var(--text-xx);
-    }
-
-    table {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: var(--text-xx);
-    }
-    td, th {
-        border: 1px solid black;
-        padding: 0 5px ;
-    }
-
-    .remedial-classes-tr td {
-        padding: 10px 0;
-    }
-
-    /* SF10: overlay the saved signature above the printed principal/school-head
-       name without taking part in normal flow, so the certification layout is
-       byte-for-byte unchanged whether or not a signature exists. */
-    .school-head-signature-area {
-        position: relative;
-    }
-
-    .school-head-signature-image {
-        position: absolute;
-        left: 50%;
-        bottom: 100%;
-        /* Dip the overlay down so the handwritten strokes naturally cross the
-           printed principal name / signature line, instead of floating in the
-           certification text above it. */
-        transform: translate(-50%, 55%);
-        width: 42mm;
-        height: 15mm;
-        object-fit: contain;
-        object-position: center bottom;
-        pointer-events: none;
-    }
-</style>
 <body>
-    <main class="px-5 py-10">
-        <div class="flex items-center justify-center gap-10 mb-2">
-            <div class="w-20 h-20">
-                <img src="https://logodix.com/logo/1355314.png" alt="DepEd Logo 1" class="w-full h-full object-contain">
-            </div>
-
-            <div class="grid">
-                <div class="flex flex-col items-center justify-center">
-                    <span class="text-xxs">Republic of the Philippines</span>
-                    <span class="text-xxs">Department of Education</span>
-                </div>
-                    
-                <div class="flex flex-col items-center justify-center">
-                    <h1 class="font-bold text-md">Learner Permanent Record for Junior High School (SF10-JHS)</h1>
-                    <span class="text-[10px]">(Formerly Form 137)</span>
-                </div>
-            </div>
-            <div class="w-20 h-20">
-                <img src="https://depedph.com/wp-content/uploads/2024/01/deped-logo-philippines.png" alt="DepEd Logo 1" class="w-full h-full object-contain">
-            </div>
-        </div>
-
-        <section class="border-1">
-            <div class="inline-block w-full bg-gray-200 text-center font-semibold">
-                LEARNER'S INFORMATION
-            </div>
-
-            <!-- Personal Information -->
-            <div class="flex items-center justify-between gap-5 text-[10px] px-2">
-                <div class="flex gap-2">
-                    <span>LAST NAME:</span>
-                    <span class="inline-block min-w-20 border-b font-semibold text-center"><%= student.lastname %></span>
-                </div>
-                <div class="flex gap-2">
-                    <span>FIRST NAME:</span>
-                    <span class="border-b min-w-20 inline-block text-center font-semibold"><%= student.firstname %></span>
-                </div>
-                <div class="flex items-end justify-center gap-2">
-                    <span>EXTN (Jr, I, II)</span>
-                    <span class="border-b min-w-20 inline-block text-center font-semibold"><%= student.suffix ?? "N/A" %></span>
-                </div>
-                <div class="flex gap-2">
-                    <span>MIDDLE NAME:</span>
-                    <p class="border-b min-w-20 inline-block text-center font-semibold"><%= student.middlename %></p>
-                </div>
-            </div>
-
-
-            <!-- Personal Info 2 -->
-             <%
-                // student.birthdate arrives as yyyy-mm-dd; the printed form uses mm/dd/yyyy.
-                const rawBirthdate = student.birthdate ? String(student.birthdate) : "";
-                const [birthYear, birthMonth, birthDay] = rawBirthdate.split("-");
-                const formattedBirthdate = birthYear && birthMonth && birthDay
-                    ? `${birthMonth}/${birthDay}/${birthYear}`
-                    : rawBirthdate;
-             %>
-             <div class="flex border-b gap-5 px-2">
-                <div class="flex-1 flex items-center justify-start gap-5">
-                    <span class="text-[10px]">Learner Reference Number (LRN):</span>
-                    <span class="font-semibold text-xxs"><%= student.lrn ?? "N/A" %></span>
-                </div>
-
-                <div class="flex-1 items-center justify-start gap-5">
-                    <span class="text-[10px]">Birthdate (mm/dd/yyyy):</span>
-                    <span class="font-semibold text-xxs"><%= formattedBirthdate || "N/A" %></span>
-                </div>
-
-                <div class="flex items-center justify-start gap-5 pr-10">
-                    <span class="text-[10px]">Sex:</span>
-                    <span class="font-semibold text-xxs"><%= student.sex ?? "N/A" %></span>
-                </div>
-             </div>
-             <!-- New Block -->
-             <div class="inline-block w-full bg-gray-200 text-center">
-                <span class="font-semibold text-sm">ELEGIBILITY FOR JHS ENROLLMENT</span>
-             </div>
-
-             <!-- New Block Eligibility  1-->
-              <div class="grid grid-cols-3 px-2">
-                <!--  1 -->
-                <div class="flex gap-4">
-                    <input type="checkbox">
-                    <div class="flex flex-col">
-                        <span class="text-xxs">Elementary School completer</span>
-                        <span class="text-xxs">Name of School:</span>
+    <% const rawBirthdate=student.birthdate ? String(student.birthdate) : "" ; const [birthYear, birthMonth,
+        birthDay]=rawBirthdate.split("-"); const formattedBirthdate=birthYear && birthMonth && birthDay ?
+        `${birthMonth}/${birthDay}/${birthYear}` : rawBirthdate; %>
+        <main>
+            <!-- ==================== PAGE 1 (SEMESTER 1: UP TO 2 SCHOOL YEARS) ==================== -->
+            <div class="sf10-page">
+                <header class="sf10-header">
+                    <div class="sf10-logo">
+                        <img src="https://logodix.com/logo/1355314.png" alt="DepEd Logo"
+                            onerror="this.style.visibility='hidden'">
                     </div>
-                </div>
 
-                <!--  2 -->
+                    <div class="sf10-header-text">
+                        <span class="sf10-country">Republic of the Philippines</span>
+                        <span class="sf10-country">Department of Education</span>
+                        <h1>Learner Permanent Record for Junior High School (SF10-JHS)</h1>
+                        <span class="sf10-subtitle">(Formerly Form 137)</span>
+                    </div>
 
-                <div class="flex gap-4 items-center">
-                    <span class="text-xxs">General Average </span>
-                    <span class="inline-block border-b text-xxs font-semibold px-5">99.9%</span>
-                </div>
+                    <div class="sf10-logo">
+                        <img src="https://depedph.com/wp-content/uploads/2024/01/deped-logo-philippines.png"
+                            alt="DepEd Philippines Logo" onerror="this.style.visibility='hidden'">
+                    </div>
+                </header>
 
-                <!-- 3 -->
-                 <div class="flex gap-4 items-center">
-                    <span class="text-xxs">Citations (If any) </span>
-                    <span class="inline-block border-b text-xxs font-semibold px-5 py-2"></span>
-                </div>
-              </div>
+                <section class="sf10-box">
+                    <div class="sf10-banner">LEARNER'S INFORMATION</div>
 
-              <!-- New Block Eligibility  2 -->
-
-              <div class="flex gap-5 border-b pb-1">
-                <!-- 1 -->
-                <div class="ml-10">
-                    <span class="font-semibold text-xxs">NEW LAGAO ELEMENTARY SCHOOL</span>
-                </div>
-                <!-- 2 -->
-                <div class="flex items-center">
-                    <span class="text-xxs">School ID: </span>
-                    <span class="text-xxs font-seibold inline-block px-5 border-b font-semibold">123456</span>
-                </div>
-                <!-- 3 -->
-                <div class="flex items-center">
-                    <span class="text-xxs">Address of School</span>
-                    <span class="text-xxs font-seibold inline-block font-semibold px-5 border-b">Tinaungan Elementary School</span>
-                </div>
-              </div>
-
-              <!-- New Block -->
-               <div class="px-2">
-                    <span class="text-xxs">Other credential Presented</span>
-                    <div class="flex gap-10 items-center ml-10">
-                        <span class="text-xxs">PEPT Passer</span>
-                        <div class="flex gap-2 items-center">
-                            <span class="text-xxs">Rating</span>
-                            <span class="text-xxs min-w-[50px] px-5 py-2 inline-block border-b"></span>
-                            <span class="text-xxs">ASA & E Passer</span>
+                    <div class="sf10-info-row">
+                        <div class="sf10-field sf10-field--grow">
+                            <span class="sf10-field-label">LAST NAME:</span>
+                            <span class="sf10-field-value">
+                                <%= student.lastname %>
+                            </span>
                         </div>
-
-                        <!--  -->
-                        <div class="text-xxs flex items-center gap-4">
-                            <article class="flex items-center gap-2">
-                                <span>Rating</span>
-                                <span class="inline-block min-w-[100px] px-5 py-2 border-b"></span>
-                            </article>
-                            <article class="flex-items-center gap-2">
-                                <span>Others (pls. Specify):</span>
-                                <span class="inline-block min-w-[100px] px-5 py-2 border-b"></span>
-                            </article>
+                        <div class="sf10-field sf10-field--grow">
+                            <span class="sf10-field-label">FIRST NAME:</span>
+                            <span class="sf10-field-value">
+                                <%= student.firstname %>
+                            </span>
+                        </div>
+                        <div class="sf10-field">
+                            <span class="sf10-field-label">EXTN (Jr, I, II):</span>
+                            <span class="sf10-field-value">
+                                <%= student.suffix ?? "N/A" %>
+                            </span>
+                        </div>
+                        <div class="sf10-field sf10-field--grow">
+                            <span class="sf10-field-label">MIDDLE NAME:</span>
+                            <span class="sf10-field-value">
+                                <%= student.middlename ?? "" %>
+                            </span>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-2">
-                        <!--  -->
-                        <article class="ml-10">
-                            <span class="text-[8px]">Date of Examination (mm/dd/yyyy)</span>
-                            <span class="text-[8px]"></span>
-                        </article>
-
-                        <!--  -->
-                        <article>
-                            <span class="text-[8px]">Name and address of testing center:</span>
-                            <span class="text-[8px]"></span>
-                        </article>
-                    </div>
-               </div>
-        </section>
-        <!--  -->
-        <div class="bg-gray-200 text-center mt-1">
-            <span class="text-sm font-semibold">SCHOLASTIC RECORD</span>
-        </div>
-
-        <!-- Grade table -->
-        <div>
-            <% if(scholastic.semester1.length > 0) { %>
-                <% scholastic.semester1.forEach((record, index) => { %>
-                    <% const recNq = Number(record.numQuarters) === 3 ? 3 : (Number(record.numQuarters) === 4 ? 4 : defaultNq); %>
-                    <div class="flex text-xxs gap-5 border px-2 <%= index === 1 ? 'mt-2' : '' %>">
-                        <div class="flex gap-2">
-                            <span>School: </span>
-                            <span class="font-semibold"><%= schoolInfo.name %></span>
+                    <div class="sf10-info-row sf10-info-row--bordered">
+                        <div class="sf10-field sf10-field--grow">
+                            <span class="sf10-field-label">Learner Reference Number (LRN):</span>
+                            <span class="sf10-field-value sf10-field-value--plain">
+                                <%= student.lrn ?? "N/A" %>
+                            </span>
                         </div>
-
-                        <!--  -->
-                        <div class="flex gap-2">
-                            <span>School ID: </span>
-                            <span class="font-semibold"><%= schoolInfo.schoolId %></span>
+                        <div class="sf10-field sf10-field--grow">
+                            <span class="sf10-field-label">Birthdate (mm/dd/yyyy):</span>
+                            <span class="sf10-field-value sf10-field-value--plain">
+                                <%= formattedBirthdate || "N/A" %>
+                            </span>
                         </div>
-
-                        <!--  -->
-                        <div class="flex gap-2">
-                            <span>District: </span>
-                            <span class="font-semibold"> <%= schoolInfo.district %> </span>
-                        </div>
-
-                        <!--  -->
-                        <div class="flex gap-2">
-                            <span>Division: </span>
-                            <span class="font-semibold"><%= schoolInfo.schoolId %></span>
-                        </div>
-
-                        <!--  -->
-                        <div class="flex gap-2">
-                            <span>Region: </span>
-                            <span class="font-semibold"><%= schoolInfo.region %></span>
+                        <div class="sf10-field">
+                            <span class="sf10-field-label">Sex:</span>
+                            <span class="sf10-field-value sf10-field-value--plain">
+                                <%= student.sex ?? "N/A" %>
+                            </span>
                         </div>
                     </div>
 
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>
-                                    <div class="grid">
-                                        <span class="text-[8px]">Classified as Grade:</span>
-                                        <span class="font-semibold"><%= record.classGradeLevel %></span>
-                                    </div>
-                                </th>
-                                <th>
-                                    <div class="grid">
-                                        <span class="text-[8px]">Section:</span>
-                                        <span class="font-semibold"><%= record.classSection %></span>
-                                    </div>
-                                </th>
-                                <th colspan="2">
-                                    <div class="grid">
-                                        <span class="text-[8px]">School Year:</span>
-                                        <span class="font-semibold"><%= record.schoolYear %></span>
-                                    </div>
-                                </th>
-                                <th colspan="<%= recNq > 3 ? 3 : 2 %>">
-                                    <div class="grid">
-                                        <span class="text-[8px]">Name of Adviser/Faculty:</span>
-                                        <span class="font-semibold"><%= record.adviserName %></span>
-                                    </div>
-                                </th>
-                                <th>
-                                    <div class="grid">
-                                        <span class="text-[8px]">Signature</span>
-                                        <span class="font-semibold py-2"></span>
-                                    </div>
-                                </th>
-                            </tr>
-                        </thead>
+                    <div class="sf10-banner">ELIGIBILITY FOR JHS ENROLLMENT</div>
 
-                        <!-- Tbody -->
+                    <div class="sf10-elig-grid">
+                        <div class="sf10-field">
+                            <input type="checkbox" style="margin: 0;">
+                            <span class="sf10-field-label">Elementary School Completer</span>
+                        </div>
+                        <div class="sf10-field">
+                            <span class="sf10-field-label">General Average:</span>
+                            <span class="sf10-field-value">99.9%</span>
+                        </div>
+                        <div class="sf10-field">
+                            <span class="sf10-field-label">Citations (If any):</span>
+                            <span class="sf10-field-value">&nbsp;</span>
+                        </div>
+                    </div>
 
-                        <tbody>
-                            <tr>
-                                <td colspan="2" rowspan="2" class="text-center font-semibold">
-                                    LEARNNG AREAS
-                                </td>
-                                <td colspan="<%= recNq %>" class="text-center">
-                                    Quarter Rating
-                                </td>
-                                <td class="text-center" rowspan="2">
-                                    Final Rating
-                                </td>
-                                <td class="text-center" rowspan="2">
-                                    Remarks
-                                </td>
-                            </tr>
+                    <div class="sf10-info-row sf10-info-row--bordered">
+                        <div class="sf10-field sf10-field--grow">
+                            <span class="sf10-field-label">Name of School:</span>
+                            <span class="sf10-field-value sf10-field-value--plain">NEW LAGAO ELEMENTARY SCHOOL</span>
+                        </div>
+                        <div class="sf10-field">
+                            <span class="sf10-field-label">School ID:</span>
+                            <span class="sf10-field-value">123456</span>
+                        </div>
+                        <div class="sf10-field sf10-field--grow">
+                            <span class="sf10-field-label">Address of School:</span>
+                            <span class="sf10-field-value">Tinaungan Elementary School</span>
+                        </div>
+                    </div>
 
-                            <tr>
-                                <% for (let q = 1; q <= recNq; q++) { %>
-                                    <td class="text-center"><%= q %></td>
+                    <div class="sf10-cred-grid">
+                        <div class="sf10-field">
+                            <span class="sf10-field-label">Other Credential Presented:</span>
+                            <span class="sf10-field-label">PEPT Passer</span>
+                            <span class="sf10-field-value">&nbsp;</span>
+                        </div>
+                        <div class="sf10-field">
+                            <span class="sf10-field-label">A&amp;E Passer Rating:</span>
+                            <span class="sf10-field-value">&nbsp;</span>
+                        </div>
+                        <div class="sf10-field">
+                            <span class="sf10-field-label">Others (pls. Specify):</span>
+                            <span class="sf10-field-value sf10-field--grow">&nbsp;</span>
+                        </div>
+                    </div>
+
+                    <div class="sf10-info-row">
+                        <div class="sf10-field sf10-field--grow">
+                            <span class="sf10-field-label">Date of Examination (mm/dd/yyyy):</span>
+                            <span class="sf10-field-value">&nbsp;</span>
+                        </div>
+                        <div class="sf10-field sf10-field--grow">
+                            <span class="sf10-field-label">Name and Address of Testing Center:</span>
+                            <span class="sf10-field-value">&nbsp;</span>
+                        </div>
+                    </div>
+                </section>
+
+                <div class="sf10-banner sf10-banner--standalone">SCHOLASTIC RECORD</div>
+
+                <% if (scholastic.semester1 && scholastic.semester1.length> 0) { %>
+                    <% scholastic.semester1.forEach((record)=> { %>
+                        <% const recNq=Number(record.numQuarters)===3 ? 3 : (Number(record.numQuarters)===4 ? 4 :
+                            defaultNq); %>
+                            <div class="sf10-record-block">
+                                <div class="sf10-school-bar">
+                                    <div class="sf10-school-bar-item">
+                                        <span>School:</span>
+                                        <span class="font-semibold">
+                                            <%= schoolInfo.name %>
+                                        </span>
+                                    </div>
+                                    <div class="sf10-school-bar-item">
+                                        <span>School ID:</span>
+                                        <span class="font-semibold">
+                                            <%= schoolInfo.schoolId %>
+                                        </span>
+                                    </div>
+                                    <div class="sf10-school-bar-item">
+                                        <span>District:</span>
+                                        <span class="font-semibold">
+                                            <%= schoolInfo.district %>
+                                        </span>
+                                    </div>
+                                    <div class="sf10-school-bar-item">
+                                        <span>Division:</span>
+                                        <span class="font-semibold">
+                                            <%= schoolInfo.schoolId %>
+                                        </span>
+                                    </div>
+                                    <div class="sf10-school-bar-item">
+                                        <span>Region:</span>
+                                        <span class="font-semibold">
+                                            <%= schoolInfo.region %>
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <table class="sf10-table">
+                                    <colgroup>
+                                        <col style="width: 24%;">
+                                        <col style="width: 22%;">
+                                        <% for (let q=1; q <=recNq; q++) { %>
+                                            <col style="width: <%= recNq === 4 ? '7%' : '9.3%' %>;">
+                                            <% } %>
+                                                <col style="width: 11%;">
+                                                <col style="width: 15%;">
+                                    </colgroup>
+                                    <thead>
+                                        <tr>
+                                            <th>
+                                                <span class="sf10-th-label">Classified as Grade:</span>
+                                                <span class="sf10-th-value">
+                                                    <%= record.classGradeLevel %>
+                                                </span>
+                                            </th>
+                                            <th>
+                                                <span class="sf10-th-label">Section:</span>
+                                                <span class="sf10-th-value">
+                                                    <%= record.classSection %>
+                                                </span>
+                                            </th>
+                                            <th colspan="2">
+                                                <span class="sf10-th-label">School Year:</span>
+                                                <span class="sf10-th-value">
+                                                    <%= record.schoolYear %>
+                                                </span>
+                                            </th>
+                                            <th colspan="<%= recNq > 3 ? 3 : 2 %>">
+                                                <span class="sf10-th-label">Name of Adviser/Faculty:</span>
+                                                <span class="sf10-th-value">
+                                                    <%= record.adviserName %>
+                                                </span>
+                                            </th>
+                                            <th>
+                                                <span class="sf10-th-label">Signature:</span>
+                                                <span class="sf10-th-value">&nbsp;</span>
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td colspan="2" rowspan="2" class="text-center font-semibold">LEARNING AREAS
+                                            </td>
+                                            <td colspan="<%= recNq %>" class="text-center font-semibold">Quarter Rating
+                                            </td>
+                                            <td class="text-center font-semibold" rowspan="2">Final Rating</td>
+                                            <td class="text-center font-semibold" rowspan="2">Remarks</td>
+                                        </tr>
+                                        <tr>
+                                            <% for (let q=1; q <=recNq; q++) { %>
+                                                <td class="text-center font-semibold">
+                                                    <%= q %>
+                                                </td>
+                                                <% } %>
+                                        </tr>
+
+                                        <% record.subjects.forEach(sub=> { %>
+                                            <tr>
+                                                <td colspan="2"
+                                                    class="<%= (sub.components && sub.components.length > 0) ? 'font-semibold' : '' %>">
+                                                    <%= sub.subjectName %>
+                                                </td>
+                                                <% for (let q=1; q <=recNq; q++) { %>
+                                                    <td class="text-center">
+                                                        <%= sub['q' + q]===null ? '' : sub['q' + q] %>
+                                                    </td>
+                                                    <% } %>
+                                                        <td class="text-center font-semibold">
+                                                            <%= sub.finalRating===null ? '' : sub.finalRating %>
+                                                        </td>
+                                                        <td class="text-center">
+                                                            <%= sub.remarks %>
+                                                        </td>
+                                            </tr>
+                                            <% if (sub.components && sub.components.length> 0) { %>
+                                                <% sub.components.forEach(comp=> { %>
+                                                    <tr class="sub-component-row">
+                                                        <td colspan="2" style="padding-left: 16px; font-style: italic;">
+                                                            &#8627; <%= comp.componentName %>
+                                                        </td>
+                                                        <% for (let q=1; q <=recNq; q++) { %>
+                                                            <td class="text-center">
+                                                                <%= comp['q' + q]===null ? '' : comp['q' + q] %>
+                                                            </td>
+                                                            <% } %>
+                                                                <td class="text-center">
+                                                                    <%= comp.finalRating===null ? '' : comp.finalRating
+                                                                        %>
+                                                                </td>
+                                                                <td class="text-center">
+                                                                    <%= comp.remarks %>
+                                                                </td>
+                                                    </tr>
+                                                    <% }) %>
+                                                        <% } %>
+                                                            <% }) %>
+
+                                                                <tr>
+                                                                    <td colspan="2" class="font-semibold">General
+                                                                        Average</td>
+                                                                    <td colspan="<%= recNq %>"></td>
+                                                                    <td class="text-center font-semibold">
+                                                                        <%= record.generalAverage===null ? "" :
+                                                                            record.generalAverage %>
+                                                                    </td>
+                                                                    <td class="text-center font-semibold">
+                                                                        <%= record.generalAverageRemarks %>
+                                                                    </td>
+                                                                </tr>
+
+                                                                <tr class="remedial-divider-tr">
+                                                                    <td colspan="<%= recNq + 4 %>"></td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td colspan="2" class="text-center font-semibold">
+                                                                        Remedial Classes</td>
+                                                                    <td colspan="<%= recNq + 2 %>">
+                                                                        <div
+                                                                            style="display: flex; justify-content: space-between; gap: 12px;">
+                                                                            <span>Conducted from (mm/dd/yyyy):</span>
+                                                                            <span>to (mm/dd/yyyy):</span>
+                                                                        </div>
+                                                                    </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td colspan="2" class="text-center font-semibold">
+                                                                        Learning Area</td>
+                                                                    <td class="text-center font-semibold">Final Rating
+                                                                    </td>
+                                                                    <td colspan="2" class="text-center font-semibold">
+                                                                        Remedial Class Mark</td>
+                                                                    <td colspan="<%= recNq >= 4 ? 2 : 1 %>"
+                                                                        class="text-center font-semibold">Recomputed
+                                                                        Final Rating</td>
+                                                                    <td class="text-center font-semibold">Remarks</td>
+                                                                </tr>
+                                                                <tr class="remedial-classes-tr">
+                                                                    <td colspan="2"></td>
+                                                                    <td></td>
+                                                                    <td colspan="2"></td>
+                                                                    <td colspan="<%= recNq >= 4 ? 2 : 1 %>"></td>
+                                                                    <td></td>
+                                                                </tr>
+                                                                <tr class="remedial-classes-tr">
+                                                                    <td colspan="2"></td>
+                                                                    <td></td>
+                                                                    <td colspan="2"></td>
+                                                                    <td colspan="<%= recNq >= 4 ? 2 : 1 %>"></td>
+                                                                    <td></td>
+                                                                </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <% }) %>
                                 <% } %>
-                            </tr>
 
+                                    <section class="sf10-certification">
+                                        <h2 class="sf10-cert-title">CERTIFICATION</h2>
+                                        <div class="sf10-cert-lines">
+                                            <div class="sf10-cert-line">
+                                                <span>I CERTIFY that this is a true record of</span>
+                                                <span class="sf10-cert-blank sf10-cert-blank--wide">
+                                                    <%= certification.studentName %>
+                                                </span>
+                                                <span>with LRN:</span>
+                                                <span class="sf10-cert-blank">
+                                                    <%= certification.studentLrn %>
+                                                </span>
+                                                <span>and that he/she is eligible for</span>
+                                            </div>
+                                            <div class="sf10-cert-line">
+                                                <span>admission to Grade</span>
+                                                <span class="sf10-cert-blank">
+                                                    <%= certification.admission_to %>
+                                                </span>
+                                                <span>Name of School:</span>
+                                                <span class="sf10-cert-blank sf10-cert-blank--wide">
+                                                    <%= certification.schoolName %>
+                                                </span>
+                                                <span>School ID:</span>
+                                                <span class="sf10-cert-blank">
+                                                    <%= certification.schoolId %>
+                                                </span>
+                                            </div>
+                                            <div class="sf10-cert-line">
+                                                <span>Last School Year Attended:</span>
+                                                <span class="sf10-cert-blank">
+                                                    <%= certification.lastSchoolYear %>
+                                                </span>
+                                            </div>
+                                        </div>
 
-                            <!-- Subject data -->
-                            <% record.subjects.forEach(sub => { %>
-                                <tr>
-                                    <td colspan="2"><%= sub.subjectName %></td>
-                                    <% for (let q = 1; q <= recNq; q++) { %>
-                                        <td class="text-center"><%= sub['q' + q] %></td>
-                                    <% } %>
-                                    <td class="text-center"><%= sub.finalRating %></td>
-                                    <td class="text-center"><%= sub.remarks %></td>
-                                </tr>
+                                        <div class="sf10-signers">
+                                            <div class="sf10-signer-box">
+                                                <span class="sf10-signer-value">
+                                                    <%= certification.date %>
+                                                </span>
+                                                <span class="sf10-signer-caption">Date</span>
+                                            </div>
+                                            <div class="grid school-head-signature-area">
+                                                <% if (signature) { %>
+                                                    <img src="<%= signature %>" alt=""
+                                                        class="school-head-signature-image" />
+                                                    <% } %>
+                                                        <span class="sf10-signer-value">
+                                                            <%= certification.schoolPrincipal ?? "Erwin B. Layson" %>
+                                                        </span>
+                                                        <span class="sf10-signer-caption">Name of Principal/School Head
+                                                            over printed Name</span>
+                                            </div>
+                                        </div>
+                                    </section>
+            </div>
+
+            <!-- ==================== SUBSEQUENT PAGES (SEMESTER 2: UP TO 2 SCHOOL YEARS PER PAGE) ==================== -->
+            <% semester2Chunks.forEach((chunk)=> { %>
+                <div class="sf10-page page-break">
+                    <div class="sf10-banner sf10-banner--standalone">SCHOLASTIC RECORD</div>
+
+                    <% chunk.forEach((record)=> { %>
+                        <% const recNq=Number(record.numQuarters)===3 ? 3 : (Number(record.numQuarters)===4 ? 4 :
+                            defaultNq); %>
+                            <div class="sf10-record-block">
+                                <div class="sf10-school-bar">
+                                    <div class="sf10-school-bar-item">
+                                        <span>School:</span>
+                                        <span class="font-semibold">
+                                            <%= schoolInfo.name %>
+                                        </span>
+                                    </div>
+                                    <div class="sf10-school-bar-item">
+                                        <span>School ID:</span>
+                                        <span class="font-semibold">
+                                            <%= schoolInfo.schoolId %>
+                                        </span>
+                                    </div>
+                                    <div class="sf10-school-bar-item">
+                                        <span>District:</span>
+                                        <span class="font-semibold">
+                                            <%= schoolInfo.district %>
+                                        </span>
+                                    </div>
+                                    <div class="sf10-school-bar-item">
+                                        <span>Division:</span>
+                                        <span class="font-semibold">
+                                            <%= schoolInfo.schoolId %>
+                                        </span>
+                                    </div>
+                                    <div class="sf10-school-bar-item">
+                                        <span>Region:</span>
+                                        <span class="font-semibold">
+                                            <%= schoolInfo.region %>
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <table class="sf10-table">
+                                    <colgroup>
+                                        <col style="width: 24%;">
+                                        <col style="width: 22%;">
+                                        <% for (let q=1; q <=recNq; q++) { %>
+                                            <col style="width: <%= recNq === 4 ? '7%' : '9.3%' %>;">
+                                            <% } %>
+                                                <col style="width: 11%;">
+                                                <col style="width: 15%;">
+                                    </colgroup>
+                                    <thead>
+                                        <tr>
+                                            <th>
+                                                <span class="sf10-th-label">Classified as Grade:</span>
+                                                <span class="sf10-th-value">
+                                                    <%= record.classGradeLevel %>
+                                                </span>
+                                            </th>
+                                            <th>
+                                                <span class="sf10-th-label">Section:</span>
+                                                <span class="sf10-th-value">
+                                                    <%= record.classSection %>
+                                                </span>
+                                            </th>
+                                            <th colspan="2">
+                                                <span class="sf10-th-label">School Year:</span>
+                                                <span class="sf10-th-value">
+                                                    <%= record.schoolYear %>
+                                                </span>
+                                            </th>
+                                            <th colspan="<%= recNq > 3 ? 3 : 2 %>">
+                                                <span class="sf10-th-label">Name of Adviser/Faculty:</span>
+                                                <span class="sf10-th-value">
+                                                    <%= record.adviserName %>
+                                                </span>
+                                            </th>
+                                            <th>
+                                                <span class="sf10-th-label">Signature:</span>
+                                                <span class="sf10-th-value">&nbsp;</span>
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td colspan="2" rowspan="2" class="text-center font-semibold">LEARNING AREAS
+                                            </td>
+                                            <td colspan="<%= recNq %>" class="text-center font-semibold">Quarter Rating
+                                            </td>
+                                            <td class="text-center font-semibold" rowspan="2">Final Rating</td>
+                                            <td class="text-center font-semibold" rowspan="2">Remarks</td>
+                                        </tr>
+                                        <tr>
+                                            <% for (let q=1; q <=recNq; q++) { %>
+                                                <td class="text-center font-semibold">
+                                                    <%= q %>
+                                                </td>
+                                                <% } %>
+                                        </tr>
+
+                                        <% record.subjects.forEach(sub=> { %>
+                                            <tr>
+                                                <td colspan="2"
+                                                    class="<%= (sub.components && sub.components.length > 0) ? 'font-semibold' : '' %>">
+                                                    <%= sub.subjectName %>
+                                                </td>
+                                                <% for (let q=1; q <=recNq; q++) { %>
+                                                    <td class="text-center">
+                                                        <%= sub['q' + q]===null ? '' : sub['q' + q] %>
+                                                    </td>
+                                                    <% } %>
+                                                        <td class="text-center font-semibold">
+                                                            <%= sub.finalRating===null ? '' : sub.finalRating %>
+                                                        </td>
+                                                        <td class="text-center">
+                                                            <%= sub.remarks %>
+                                                        </td>
+                                            </tr>
+                                            <% if (sub.components && sub.components.length> 0) { %>
+                                                <% sub.components.forEach(comp=> { %>
+                                                    <tr class="sub-component-row">
+                                                        <td colspan="2" style="padding-left: 16px; font-style: italic;">
+                                                            &#8627; <%= comp.componentName %>
+                                                        </td>
+                                                        <% for (let q=1; q <=recNq; q++) { %>
+                                                            <td class="text-center">
+                                                                <%= comp['q' + q]===null ? '' : comp['q' + q] %>
+                                                            </td>
+                                                            <% } %>
+                                                                <td class="text-center">
+                                                                    <%= comp.finalRating===null ? '' : comp.finalRating
+                                                                        %>
+                                                                </td>
+                                                                <td class="text-center">
+                                                                    <%= comp.remarks %>
+                                                                </td>
+                                                    </tr>
+                                                    <% }) %>
+                                                        <% } %>
+                                                            <% }) %>
+
+                                                                <tr>
+                                                                    <td colspan="2" class="font-semibold">General
+                                                                        Average</td>
+                                                                    <td colspan="<%= recNq %>"></td>
+                                                                    <td class="text-center font-semibold">
+                                                                        <%= record.generalAverage===null ? "" :
+                                                                            record.generalAverage %>
+                                                                    </td>
+                                                                    <td class="text-center font-semibold">
+                                                                        <%= record.generalAverageRemarks %>
+                                                                    </td>
+                                                                </tr>
+
+                                                                <tr class="remedial-divider-tr">
+                                                                    <td colspan="<%= recNq + 4 %>"></td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td colspan="2" class="text-center font-semibold">
+                                                                        Remedial Classes</td>
+                                                                    <td colspan="<%= recNq + 2 %>">
+                                                                        <div
+                                                                            style="display: flex; justify-content: space-between; gap: 12px;">
+                                                                            <span>Conducted from (mm/dd/yyyy):</span>
+                                                                            <span>to (mm/dd/yyyy):</span>
+                                                                        </div>
+                                                                    </td>
+                                                                </tr>
+                                                                <tr>
+                                                                    <td colspan="2" class="text-center font-semibold">
+                                                                        Learning Area</td>
+                                                                    <td class="text-center font-semibold">Final Rating
+                                                                    </td>
+                                                                    <td colspan="2" class="text-center font-semibold">
+                                                                        Remedial Class Mark</td>
+                                                                    <td colspan="<%= recNq >= 4 ? 2 : 1 %>"
+                                                                        class="text-center font-semibold">Recomputed
+                                                                        Final Rating</td>
+                                                                    <td class="text-center font-semibold">Remarks</td>
+                                                                </tr>
+                                                                <tr class="remedial-classes-tr">
+                                                                    <td colspan="2"></td>
+                                                                    <td></td>
+                                                                    <td colspan="2"></td>
+                                                                    <td colspan="<%= recNq >= 4 ? 2 : 1 %>"></td>
+                                                                    <td></td>
+                                                                </tr>
+                                                                <tr class="remedial-classes-tr">
+                                                                    <td colspan="2"></td>
+                                                                    <td></td>
+                                                                    <td colspan="2"></td>
+                                                                    <td colspan="<%= recNq >= 4 ? 2 : 1 %>"></td>
+                                                                    <td></td>
+                                                                </tr>
+                                    </tbody>
+                                </table>
+                            </div>
                             <% }) %>
 
-                            <tr>
-                                <td colspan="2">
-                                    General Average
-                                </td>
-                                <td colspan="<%= recNq %>"></td>
-                                <td class="text-center"><%= record.generalAverage === null ? "" : record.generalAverage %></td>
-                                <td class="text-center"><%= record.generalAverageRemarks %></td>
-                            </tr>
-
-                            <!-- End of subject details -->
-                            <tr class="remedial-classes-tr">
-                                <td class="bg-gray-300" colspan="<%= recNq + 4 %>"></td>
-                            </tr>
-                            <tr>
-                                <td class="text-center">
-                                    Remedial Classess
-                                </td>
-                                <td colspan="<%= recNq + 3 %>">
-                                    <div class="grid grid-cols-2">
-                                        <span>Conducted from (mm/dd/yyyy)</span>
-                                        <span>to (mm/dd/yyyy)</span>
+                                <section class="sf10-certification">
+                                    <h2 class="sf10-cert-title">CERTIFICATION</h2>
+                                    <div class="sf10-cert-lines">
+                                        <div class="sf10-cert-line">
+                                            <span>I CERTIFY that this is a true record of</span>
+                                            <span class="sf10-cert-blank sf10-cert-blank--wide">
+                                                <%= certification.studentName %>
+                                            </span>
+                                            <span>with LRN:</span>
+                                            <span class="sf10-cert-blank">
+                                                <%= certification.studentLrn %>
+                                            </span>
+                                            <span>and that he/she is eligible for</span>
+                                        </div>
+                                        <div class="sf10-cert-line">
+                                            <span>admission to Grade</span>
+                                            <span class="sf10-cert-blank">
+                                                <%= certification.admission_to %>
+                                            </span>
+                                            <span>Name of School:</span>
+                                            <span class="sf10-cert-blank sf10-cert-blank--wide">
+                                                <%= certification.schoolName %>
+                                            </span>
+                                            <span>School ID:</span>
+                                            <span class="sf10-cert-blank">
+                                                <%= certification.schoolId %>
+                                            </span>
+                                        </div>
+                                        <div class="sf10-cert-line">
+                                            <span>Last School Year Attended:</span>
+                                            <span class="sf10-cert-blank">
+                                                <%= certification.lastSchoolYear %>
+                                            </span>
+                                        </div>
                                     </div>
-                                </td>
-                            </tr>
 
-                            <!--  -->
-                            <tr>
-                                <td class="text-center">
-                                    Learning Area
-                                </td>
-
-                                <td class="text-center">
-                                    Final Rating
-                                </td>
-
-                                <td colspan="2" class="text-center">
-                                    Remedial Class Mark
-                                </td>
-                                
-                                <td colspan="2" class="text-center">
-                                    Recomputed Final Rating
-                                </td>
-                                <td colspan="<%= recNq >= 4 ? 2 : 1 %>" class="text-center">
-                                    Remarkss
-                                </td>
-                            </tr>
-
-                            <tr class="remedial-classes-tr">
-                                <td class="text-center"></td>
-                                <td class="text-center"></td>
-                                <td class="text-center" colspan="<%= recNq >= 4 ? 2 : 1 %>"></td>
-                                <td class="text-center" colspan="2"></td>
-                                <td class="text-center" colspan="2"></td>
-                            </tr>
-                            <tr class="remedial-classes-tr">
-                                <td class="text-center"></td>
-                                <td class="text-center"></td>
-                                <td class="text-center" colspan="<%= recNq >= 4 ? 2 : 1 %>"></td>
-                                <td class="text-center" colspan="2"></td>
-                                <td class="text-center" colspan="2"></td>
-                            </tr>
-                        </tbody>
-                    </table>
-                <% })%>
-            <!-- End of If Condations -->
-            <% } %>
-            <!-- End of table -->
-            <div class="mt-1">
-                <h1 class="text-center text-xs font-semibold">CERTIFICATION</h1>
-                <div class="flex gap-5 mt-2">
-                    <div class="ml-10 flex gap-2">
-                        <span class="text-xxs">I CERTIFY that this is the true record of </span>
-                        <span class="inline-block px-5 min-w-[100px] font-semibold text-xxs text-center border-b">
-                            <%= certification.studentName %>
-                        </span>
-                    </div>
-
-                    <div class="flex gap-2">
-                        <span class="text-xxs">with LRN: </span>
-                        <span class="inline-block px-5 min-w-[100px] font-semibold text-xxs text-center border-b">
-                            <%= certification.studentLrn %>
-                        </span>
-                        <span class="text-xxs">and that he/she is eligible for</span>
-                    </div>
+                                    <div class="sf10-signers">
+                                        <div class="sf10-signer-box">
+                                            <span class="sf10-signer-value">
+                                                <%= certification.date %>
+                                            </span>
+                                            <span class="sf10-signer-caption">Date</span>
+                                        </div>
+                                        <div class="grid school-head-signature-area">
+                                            <% if (signature) { %>
+                                                <img src="<%= signature %>" alt=""
+                                                    class="school-head-signature-image" />
+                                                <% } %>
+                                                    <span class="sf10-signer-value">
+                                                        <%= certification.schoolPrincipal ?? "Erwin B. Layson" %>
+                                                    </span>
+                                                    <span class="sf10-signer-caption">Name of Principal/School Head over
+                                                        printed Name</span>
+                                        </div>
+                                    </div>
+                                </section>
                 </div>
-            </div>
-
-            <div>
-                <div class="flex items-center gap-2">
-                    <span class="text-xxs">admission to Grade</span>
-                    <span class="text-xxs inline-block px-5 font-semibold min-w-20 border-b text-center"><%= certification.admission_to %></span>
-                    <span class="text-xxs">Name of School</span>
-                    <span class="text-xxs font-bold min-w-40 inline-block border-b text-center"><%= certification.schoolName %></span>
-                    <span class="text-xxs">School ID</span>
-                    <span class="text-xxs font-bold min-w-40 inline-block border-b text-center"><%= certification.schoolId %></span>
-                </div>
-                <span class="text-xxs">Last School Year Attended</span>
-                <span class="text-xxs font-semibold text-center inline-block min-w-30 border-b"><%= certification.lastSchoolYear %></span>
-
-                <div class="mt-2 flex gap-20">
-                    <div class="flex flex-col items-start justify-center">
-                        <span class="text-center border-b inline-block min-w-30 text-xxs font-semibold">
-                            <%= certification.date %>
-                        </span>
-                        <span class="text-xxs text-center min-w-30">Date</span>
-                    </div>
-
-                    <div class="grid school-head-signature-area">
-                        <% if (signature) { %>
-                            <img src="<%= signature %>" alt="" class="school-head-signature-image" />
-                        <% } %>
-                        <span class="text-center inline-block min-w-30 text-xxs font-semibold">
-                           <%= certification.schoolPrincipal %>
-                        </span>
-                        <span class="text-xxs text-center min-w-30 border-t">Name of Principal/School Head over printed Name</span>
-                    </div>
-                </div>
-            </div>
-         </div>
-
-         <!--  Page 2 -->
-         <% if(scholastic.semester2 && scholastic.semester2.length > 0) { %>
-            <div class="page-break">
-                <% if(scholastic.semester2.length > 0) { %>
-                    <% scholastic.semester2.forEach((record, index) => { %>
-                        <% const recNq = Number(record.numQuarters) === 3 ? 3 : (Number(record.numQuarters) === 4 ? 4 : defaultNq); %>
-                        <div class="text-xxs flex gap-5 border px-2 <%= index === 1 ? 'mt-2' : '' %>">
-                            <div class="flex gap-2">
-                                <span>School: </span>
-                                <span class="font-semibold"><%= schoolInfo.name %></span>
-                            </div>
-
-                            <!--  -->
-                            <div class="flex gap-2">
-                                <span>School ID: </span>
-                                <span class="font-semibold"><%= schoolInfo.schoolId %></span>
-                            </div>
-
-                            <!--  -->
-                            <div class="flex gap-2">
-                                <span>District: </span>
-                                <span class="font-semibold"> <%= schoolInfo.district %> </span>
-                            </div>
-
-                            <!--  -->
-                            <div class="flex gap-2">
-                                <span>Division: </span>
-                                <span class="font-semibold"><%= schoolInfo.schoolId %></span>
-                            </div>
-
-                            <!--  -->
-                            <div class="flex gap-2">
-                                <span>Region: </span>
-                                <span class="font-semibold"><%= schoolInfo.region %></span>
-                            </div>
-                        </div>
-
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>
-                                        <div class="grid">
-                                            <span class="text-[8px]">Classified as Grade:</span>
-                                            <span class="font-semibold"><%= record.classGradeLevel %></span>
-                                        </div>
-                                    </th>
-                                    <th>
-                                        <div class="grid">
-                                            <span class="text-[8px]">Section:</span>
-                                            <span class="font-semibold"><%= record.classSection %></span>
-                                        </div>
-                                    </th>
-                                    <th colspan="2">
-                                        <div class="grid">
-                                            <span class="text-[8px]">School Year:</span>
-                                            <span class="font-semibold"><%= record.schoolYear %></span>
-                                        </div>
-                                    </th>
-                                    <th colspan="<%= recNq > 3 ? 3 : 2 %>">
-                                        <div class="grid">
-                                            <span class="text-[8px]">Name of Adviser/Faculty:</span>
-                                            <span class="font-semibold"><%= record.adviserName %></span>
-                                        </div>
-                                    </th>
-                                    <th>
-                                        <div class="grid">
-                                            <span class="text-[8px]">Signature</span>
-                                            <span class="font-semibold py-2"></span>
-                                        </div>
-                                    </th>
-                                </tr>
-                            </thead>
-
-                            <!-- Tbody -->
-
-                            <tbody>
-                                <tr>
-                                    <td colspan="2" rowspan="2" class="text-center font-semibold">
-                                        LEARNNG AREAS
-                                    </td>
-                                    <td colspan="<%= recNq %>" class="text-center">
-                                        Quarter Rating
-                                    </td>
-                                    <td class="text-center" rowspan="2">
-                                        Final Rating
-                                    </td>
-                                    <td class="text-center" rowspan="2">
-                                        Remarks
-                                    </td>
-                                </tr>
-
-                                <tr>
-                                    <% for (let q = 1; q <= recNq; q++) { %>
-                                        <td class="text-center"><%= q %></td>
-                                    <% } %>
-                                </tr>
-
-
-                                <!-- Subject data -->
-                                <% record.subjects.forEach(sub => { %>
-                                    <tr>
-                                        <td colspan="2"><%= sub.subjectName %></td>
-                                        <% for (let q = 1; q <= recNq; q++) { %>
-                                            <td class="text-center"><%= sub['q' + q] %></td>
-                                        <% } %>
-                                        <td class="text-center"><%= sub.finalRating %></td>
-                                        <td class="text-center"><%= sub.remarks %></td>
-                                    </tr>
-                                <% }) %>
-
-                                <tr>
-                                    <td colspan="2">
-                                        General Average
-                                    </td>
-                                    <td colspan="<%= recNq %>"></td>
-                                    <td class="text-center"><%= record.generalAverage === null ? "" : record.generalAverage %></td>
-                                    <td class="text-center"><%= record.generalAverageRemarks %></td>
-                                </tr>
-
-                                <!-- End of subject details -->
-                                <tr class="remedial-classes-tr">
-                                    <td class="bg-gray-300" colspan="<%= recNq + 4 %>"></td>
-                                </tr>
-                                <tr>
-                                    <td class="text-center">
-                                        Remedial Classess
-                                    </td>
-                                    <td colspan="<%= recNq + 3 %>">
-                                        <div class="grid grid-cols-2">
-                                            <span>Conducted from (mm/dd/yyyy)</span>
-                                            <span>to (mm/dd/yyyy)</span>
-                                        </div>
-                                    </td>
-                                </tr>
-
-                                <!--  -->
-                                <tr>
-                                    <td class="text-center">
-                                        Learning Area
-                                    </td>
-
-                                    <td class="text-center">
-                                        Final Rating
-                                    </td>
-
-                                    <td colspan="2" class="text-center">
-                                        Remedial Class Mark
-                                    </td>
-                                    
-                                    <td colspan="2" class="text-center">
-                                        Recomputed Final Rating
-                                    </td>
-                                    <td colspan="<%= recNq >= 4 ? 2 : 1 %>" class="text-center">
-                                        Remarks
-                                    </td>
-                                </tr>
-
-                                <tr class="remedial-classes-tr">
-                                    <td class="text-center"></td>
-                                    <td class="text-center"></td>
-                                    <td class="text-center" colspan="<%= recNq >= 4 ? 2 : 1 %>"></td>
-                                    <td class="text-center" colspan="2"></td>
-                                    <td class="text-center" colspan="2"></td>
-                                </tr>
-                                <tr class="remedial-classes-tr">
-                                    <td class="text-center"></td>
-                                    <td class="text-center"></td>
-                                    <td class="text-center" colspan="<%= recNq >= 4 ? 2 : 1 %>"></td>
-                                    <td class="text-center" colspan="2"></td>
-                                    <td class="text-center" colspan="2"></td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    <% })%>
-                <!-- End of If Condations -->
-
-                    <!-- End of table -->
-                    <div class="mt-1">
-                        <h1 class="text-center text-xs font-semibold">CERTIFICATION</h1>
-                        <div class="flex gap-5 mt-2">
-                            <div class="ml-10 flex gap-2">
-                                <span class="text-xxs">I CERTIFY that this is the true record of </span>
-                                <span class="inline-block px-5 min-w-[100px] font-semibold text-xxs text-center border-b">
-                                    <%= certification.studentName %>
-                                </span>
-                            </div>
-
-                            <div class="flex gap-2">
-                                <span class="text-xxs">with LRN: </span>
-                                <span class="inline-block px-5 min-w-[100px] font-semibold text-xxs text-center border-b">
-                                    <%= certification.studentLrn %>
-                                </span>
-                                <span class="text-xxs">and that he/she is eligible for</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <span class="text-xxs">admission to Grade</span>
-                            <span class="text-xxs inline-block px-5 font-semibold min-w-20 border-b text-center"><%= certification.admission_to %></span>
-                            <span class="text-xxs">Name of School</span>
-                            <span class="text-xxs font-bold min-w-40 inline-block border-b text-center"><%= certification.schoolName %></span>
-                            <span class="text-xxs">School ID</span>
-                            <span class="text-xxs font-bold min-w-40 inline-block border-b text-center"><%= certification.schoolId %></span>
-                        </div>
-                        <span class="text-xxs">Last School Year Attended</span>
-                        <span class="text-xxs font-semibold text-center inline-block min-w-30 border-b"><%= certification.lastSchoolYear %></span>
-
-                        <div class="mt-2 flex gap-20">
-                            <div class="flex flex-col items-start justify-center">
-                                <span class="text-center border-b inline-block min-w-30 text-xxs font-semibold">
-                                    <%= certification.date %>
-                                </span>
-                                <span class="text-xxs text-center min-w-30">Date</span>
-                            </div>
-
-                            <div class="grid school-head-signature-area">
-                                <% if (signature) { %>
-                                    <img src="<%= signature %>" alt="" class="school-head-signature-image" />
-                                <% } %>
-                                <span class="text-center inline-block min-w-30 text-xxs font-semibold">
-                                <%= certification.schoolPrincipal ?? "Erwin B. Layson" %>
-                                </span>
-                                <span class="text-xxs text-center min-w-30 border-t">Name of Principal/School Head over printed Name</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            <% } %>
-        <% }%>
-        </div>
-         <!-- end -->
-    </main>
+                <% }) %>
+        </main>
 </body>
+
 </html>

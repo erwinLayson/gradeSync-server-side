@@ -308,7 +308,7 @@ export function computeCompositeQuarterGrade(
             componentId: component.id,
             componentName: component.name,
             componentCode: component.code,
-            weight: component.weight,
+            weight: Number(component.weight),
             grade
         });
     }
@@ -319,8 +319,9 @@ export function computeCompositeQuarterGrade(
 
     for (const cg of componentGrades) {
         if (cg.grade !== null) {
-            weightedSum += cg.grade * cg.weight;
-            totalWeight += cg.weight;
+            const w = Number(cg.weight);
+            weightedSum += cg.grade * w;
+            totalWeight += w;
         }
     }
 

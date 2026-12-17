@@ -1,4 +1,4 @@
-import { getStudentAcademicHistoryService } from "./studentClasses.js";
+import { getStudentAcademicHistoryService, type ComponentBreakdown } from "./studentClasses.js";
 
 // Return only school years that already have a submitted/frozen academic
 // record for the student. The frozen branch is the official, immutable
@@ -26,6 +26,7 @@ export interface PastSubmittedGradesPayload {
             quarters: (number | null)[];
             final: number | null;
             remarks: string | null;
+            componentBreakdown?: ComponentBreakdown[];
         }[];
         generalAverage: number | null;
         numQuarters?: number;
@@ -60,6 +61,7 @@ export async function getPastSubmittedGradesService(studentId: number): Promise<
                 quarters: subject.quarters,
                 final: subject.final,
                 remarks: subject.remarks,
+                ...(subject.componentBreakdown ? { componentBreakdown: subject.componentBreakdown } : {}),
             })),
             generalAverage: cls.generalAverage,
             numQuarters: cls.numQuarters,

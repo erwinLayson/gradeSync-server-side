@@ -37,6 +37,16 @@ function toGradeString(grade: number | null | undefined): string | null {
     return grade === null || grade === undefined ? null : String(grade);
 }
 
+export interface ComponentBreakdown {
+    componentId: number;
+    name: string;
+    code: string;
+    weight: number | null;
+    grades: (number | null)[];
+    final: number | null;
+    remarks: "Passed" | "Failed" | null;
+}
+
 // Frozen component breakdown for a composite subject record. The frozen schema
 // does not snapshot component.weight, so the weight is reported as null instead
 // of showing today's (possibly changed) configuration; the grades and the
@@ -44,7 +54,7 @@ function toGradeString(grade: number | null | undefined): string | null {
 function buildFrozenComponentBreakdown(
     componentRows: StudentAcademicRecordComponentRow[],
     numQuarters: number
-) {
+): ComponentBreakdown[] | undefined {
     if (componentRows.length === 0) {
         return undefined;
     }
@@ -52,21 +62,23 @@ function buildFrozenComponentBreakdown(
         const storedQuarters: (number | null)[] = [row.q1, row.q2, row.q3, row.q4].map((q) =>
             q === null || q === undefined ? null : Number(q)
         );
+        const final = calculateFinalGrade(
+            {
+                q1: toGradeString(storedQuarters[0]),
+                q2: toGradeString(storedQuarters[1]),
+                q3: toGradeString(storedQuarters[2]),
+                q4: toGradeString(storedQuarters[3])
+            },
+            numQuarters
+        );
         return {
             componentId: row.componentId,
             name: row.componentName,
             code: row.componentCode,
             weight: null,
             grades: storedQuarters.slice(0, numQuarters),
-            final: calculateFinalGrade(
-                {
-                    q1: toGradeString(storedQuarters[0]),
-                    q2: toGradeString(storedQuarters[1]),
-                    q3: toGradeString(storedQuarters[2]),
-                    q4: toGradeString(storedQuarters[3])
-                },
-                numQuarters
-            )
+            final,
+            remarks: final === null ? null : getRemarks(final)
         };
     });
 }
@@ -376,6 +388,7 @@ export async function getStudentAcademicHistoryService(
                 const componentGradesByQuarter: ComponentGrade[][] = []; // Track component grades per quarter
                 const assessments: {
                     id: number;
+                    componentId?: number | null;
                     quarter: number;
                     type: string;
                     title: string;
@@ -439,6 +452,7 @@ export async function getStudentAcademicHistoryService(
                         const dateGiven = assessment.dateGiven;
                         assessments.push({
                             id: assessment.id,
+                            componentId: assessment.componentId ?? null,
                             quarter: assessment.quarter,
                             type: assessment.type,
                             title: assessment.title,
@@ -465,24 +479,26 @@ export async function getStudentAcademicHistoryService(
                 // component's own final rating comes from the same helper, so the
                 // breakdown can never disagree with the composite quarter grades it
                 // is built from.
-                const componentBreakdown = isCompositeSubject && componentGradesByQuarter.length > 0
+                const componentBreakdown: ComponentBreakdown[] | undefined = isCompositeSubject && componentGradesByQuarter.length > 0
                     ? components.map((comp) => {
                         const grades = componentGradesByQuarter.map((cg) => cg.find(c => c.componentId === comp.id)?.grade ?? null);
+                        const compFinal = calculateFinalGrade(
+                            {
+                                q1: toGradeString(grades[0] ?? null),
+                                q2: toGradeString(grades[1] ?? null),
+                                q3: toGradeString(grades[2] ?? null),
+                                q4: toGradeString(grades[3] ?? null)
+                            },
+                            recNq
+                        );
                         return {
                             componentId: comp.id,
                             name: comp.name,
                             code: comp.code,
                             weight: comp.weight,
                             grades,
-                            final: calculateFinalGrade(
-                                {
-                                    q1: toGradeString(grades[0] ?? null),
-                                    q2: toGradeString(grades[1] ?? null),
-                                    q3: toGradeString(grades[2] ?? null),
-                                    q4: toGradeString(grades[3] ?? null)
-                                },
-                                recNq
-                            )
+                            final: compFinal,
+                            remarks: compFinal === null ? null : getRemarks(compFinal)
                         };
                     })
                     : undefined;

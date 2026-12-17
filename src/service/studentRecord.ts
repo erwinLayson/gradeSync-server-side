@@ -31,10 +31,12 @@ import type {
     BlockedStudent,
     ClassRecordsResponse,
     ClassRecordSubject,
+    QuarterComponentGrade,
     QuarterSubmissionRow,
     StudentAcademicRecordRow,
     StudentAcademicRecordSubjectRow,
     StudentClassRecordRow,
+    StudentRecordPdfComponent,
     StudentRecordPdfEntry,
     StudentRecordPdfSubject,
     StudentSubjectGrade,
@@ -48,6 +50,7 @@ import type {
     SubjectSubmissionSummaryRow,
     SubjectStudentAmendData
 } from "../constant/studentRecord.js";
+import type { ComponentGrade, StudentAcademicRecordComponentRow } from "../constant/subjectComponents.js";
 
 import { logActivityService } from "./activityAudit.js";
 import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from "../constant/activityAudit.js";
@@ -106,6 +109,49 @@ function normalizeSubmissionDate(submittedAt: Date | string | null): string | nu
         return null;
     }
     return new Date(submittedAt).toISOString();
+}
+
+function extractQuarterValue(
+    row: { q1: number | null; q2: number | null; q3: number | null; q4: number | null },
+    quarter: number
+): number | null {
+    const raw = quarter === 1 ? row.q1 : quarter === 2 ? row.q2 : quarter === 3 ? row.q3 : row.q4;
+    return raw === null || raw === undefined ? null : Number(raw);
+}
+
+function groupComponentsBySubjectRowId(
+    componentRows: StudentAcademicRecordComponentRow[]
+): Map<number, StudentAcademicRecordComponentRow[]> {
+    const bySubjectRowId = new Map<number, StudentAcademicRecordComponentRow[]>();
+    for (const compRow of componentRows) {
+        const list = bySubjectRowId.get(compRow.subjectRowId) ?? [];
+        list.push(compRow);
+        bySubjectRowId.set(compRow.subjectRowId, list);
+    }
+    return bySubjectRowId;
+}
+
+function mapFrozenComponentsForQuarter(
+    compRows: StudentAcademicRecordComponentRow[],
+    quarter: number
+): QuarterComponentGrade[] {
+    return compRows.map((comp) => ({
+        componentId: comp.componentId,
+        componentName: comp.componentName,
+        componentCode: comp.componentCode,
+        weight: null,
+        quarterGrade: extractQuarterValue(comp, quarter),
+    }));
+}
+
+function mapLiveComponentsForQuarter(componentGrades: ComponentGrade[]): QuarterComponentGrade[] {
+    return componentGrades.map((comp) => ({
+        componentId: comp.componentId,
+        componentName: comp.componentName,
+        componentCode: comp.componentCode,
+        weight: Number(comp.weight),
+        quarterGrade: comp.grade,
+    }));
 }
 
 async function computeStudentGrades(
@@ -267,20 +313,33 @@ export async function getClassRecordsService(classId: number, quarter: number, f
         }
         const recordIds = records.map((r) => r.id);
 
-        const storedByRecord = new Map<number, Map<string, number | null>>();
-        const subjectRows = await recordModel.getSubjectRowsByRecordIds(recordIds);
+        const [subjectRows, componentRows, submissions] = await Promise.all([
+            recordModel.getSubjectRowsByRecordIds(recordIds),
+            recordModel.getComponentRowsByRecordIds(recordIds),
+            recordModel.getSubmissionsByRecordIds(recordIds, quarter),
+        ]);
+
+        const storedByRecord = new Map<number, Map<string, { rowId: number; grade: number | null }>>();
         for (const row of subjectRows) {
             let bySubject = storedByRecord.get(row.recordId);
             if (!bySubject) {
                 bySubject = new Map();
                 storedByRecord.set(row.recordId, bySubject);
             }
-            const column: number | null = quarter === 1 ? row.q1 : quarter === 2 ? row.q2 : quarter === 3 ? row.q3 : row.q4;
-            bySubject.set(row.subjectName, column === null ? null : Number(column));
+            const entry = {
+                rowId: row.id,
+                grade: extractQuarterValue(row, quarter),
+            };
+            if (row.subjectName) {
+                bySubject.set(`name:${row.subjectName.toLowerCase()}`, entry);
+            }
+            if (row.subjectCode) {
+                bySubject.set(`code:${row.subjectCode.toLowerCase()}`, entry);
+            }
         }
+        const componentsBySubjectRowId = groupComponentsBySubjectRowId(componentRows);
 
         const submissionByRecord = new Map<number, QuarterSubmissionRow>();
-        const submissions = await recordModel.getSubmissionsByRecordIds(recordIds, quarter);
         for (const submission of submissions) {
             submissionByRecord.set(submission.recordId, submission);
         }
@@ -295,14 +354,31 @@ export async function getClassRecordsService(classId: number, quarter: number, f
                 const enrolled = enrolledByEnrollment.get(student.enrollmentId)?.has(subject.subjectId) ?? false;
                 let grade: number | null = null;
                 let source: "computed" | "frozen" = "computed";
+                let components: QuarterComponentGrade[] = [];
                 if (isSubmitted) {
-                    const frozen = stored?.get(subject.subjectName);
-                    grade = frozen === undefined ? null : frozen;
+                    const frozen =
+                        stored?.get(`name:${subject.subjectName.toLowerCase()}`) ??
+                        (subject.subjectCode ? stored?.get(`code:${subject.subjectCode.toLowerCase()}`) : undefined);
+                    grade = frozen ? frozen.grade : null;
                     source = "frozen";
+                    if (frozen) {
+                        components = mapFrozenComponentsForQuarter(
+                            componentsBySubjectRowId.get(frozen.rowId) ?? [],
+                            quarter
+                        );
+                    }
                 } else {
-                    grade = computedMatrix.get(student.enrollmentId)?.get(subject.subjectId)?.grade ?? null;
+                    const computed = computedMatrix.get(student.enrollmentId)?.get(subject.subjectId);
+                    grade = computed?.grade ?? null;
+                    components = mapLiveComponentsForQuarter(computed?.componentGrades ?? []);
                 }
-                return { subjectId: subject.subjectId, enrolled, grade, source };
+                return {
+                    subjectId: subject.subjectId,
+                    enrolled,
+                    grade,
+                    source,
+                    ...(components.length > 0 ? { components } : {}),
+                };
             });
 
             return {
@@ -318,6 +394,13 @@ export async function getClassRecordsService(classId: number, quarter: number, f
             };
         });
 
+        const subjectsWithMeta: ClassRecordSubject[] = subjects.map((subject) => ({
+            ...subject,
+            hasComponents: students.some(
+                (st) => (st.subjects.find((sg) => sg.subjectId === subject.subjectId)?.components?.length ?? 0) > 0
+            ),
+        }));
+
         const submitted = students.filter((s) => s.status === "submitted").length;
 
         return {
@@ -327,7 +410,7 @@ export async function getClassRecordsService(classId: number, quarter: number, f
             adviserId: adviser.adviserId,
             adviserFullname: adviser.adviserFullname,
             quarter,
-            subjects,
+            subjects: subjectsWithMeta,
             students,
             progress: { total: students.length, submitted, pending: students.length - submitted }
         };
@@ -763,8 +846,11 @@ export async function StudentRecordPDFDetailsService(
 
         const recordRows = await studentRecordModel.getRecordsByEnrollmentIds(enrollmentIds);
         const recordIds = recordRows.map((r) => r.id);
-        const subjectRows = await studentRecordModel.getSubjectRowsByRecordIds(recordIds);
-        const allSubmissions = await studentRecordModel.getAllSubmissionsByRecordIds(recordIds);
+        const [subjectRows, componentRows, allSubmissions] = await Promise.all([
+            studentRecordModel.getSubjectRowsByRecordIds(recordIds),
+            studentRecordModel.getComponentRowsByRecordIds(recordIds),
+            studentRecordModel.getAllSubmissionsByRecordIds(recordIds),
+        ]);
         const schoolYearIds = studentEnrollmentRecord
             .map((e) => e.schoolYearId)
             .filter((id): id is number => typeof id === "number");
@@ -776,6 +862,13 @@ export async function StudentRecordPDFDetailsService(
             const list = subjectRowsByRecordId.get(row.recordId) ?? [];
             list.push(row);
             subjectRowsByRecordId.set(row.recordId, list);
+        }
+
+        const componentsBySubjectRowId = new Map<number, StudentAcademicRecordComponentRow[]>();
+        for (const compRow of componentRows) {
+            const list = componentsBySubjectRowId.get(compRow.subjectRowId) ?? [];
+            list.push(compRow);
+            componentsBySubjectRowId.set(compRow.subjectRowId, list);
         }
 
         const submissionsByRecordId = new Map<number, QuarterSubmissionRow[]>();
@@ -807,6 +900,31 @@ export async function StudentRecordPDFDetailsService(
                 }, recordNq);
                 const remarks = finalRating === null ? "" : getRemarks(finalRating);
 
+                const frozenComps = componentsBySubjectRowId.get(row.id) ?? [];
+                const components: StudentRecordPdfComponent[] | undefined = frozenComps.length > 0
+                    ? frozenComps.map((comp) => {
+                        const compFinal = calculateFinalGrade({
+                            q1: comp.q1 != null ? String(comp.q1) : null,
+                            q2: comp.q2 != null ? String(comp.q2) : null,
+                            q3: comp.q3 != null ? String(comp.q3) : null,
+                            q4: comp.q4 != null ? String(comp.q4) : null,
+                        }, recordNq);
+                        const compRemarks = compFinal === null ? "" : getRemarks(compFinal);
+                        return {
+                            componentId: comp.componentId,
+                            componentName: comp.componentName,
+                            componentCode: comp.componentCode,
+                            weight: null,
+                            q1: comp.q1 === null ? null : Number(comp.q1),
+                            q2: comp.q2 === null ? null : Number(comp.q2),
+                            q3: comp.q3 === null ? null : Number(comp.q3),
+                            q4: comp.q4 === null ? null : Number(comp.q4),
+                            finalRating: compFinal,
+                            remarks: compRemarks,
+                        };
+                    })
+                    : undefined;
+
                 return {
                     subjectName: row.subjectName,
                     subjectCode: row.subjectCode,
@@ -815,7 +933,8 @@ export async function StudentRecordPDFDetailsService(
                     q3: row.q3 === null ? null : Number(row.q3),
                     q4: row.q4 === null ? null : Number(row.q4),
                     finalRating,
-                    remarks
+                    remarks,
+                    ...(components ? { components } : {})
                 };
             });
 
@@ -937,27 +1056,59 @@ export async function getSubjectClassRecordsService(
         const records = await recordModel.getRecordsByEnrollmentIds(enrollmentIds);
         const recordByEnrollment = new Map(records.map((r) => [r.enrollmentId, r]));
         const recordIds = records.map((r) => r.id);
-        const subjectRows = await recordModel.getSubjectRowsByRecordIds(recordIds);
+        const [subjectRows, componentRows] = await Promise.all([
+            recordModel.getSubjectRowsByRecordIds(recordIds),
+            recordModel.getComponentRowsByRecordIds(recordIds),
+        ]);
 
-        const frozenGradeByRecordId = new Map<number, number | null>();
+        const frozenSubjectByRecordId = new Map<number, { rowId: number; grade: number | null }>();
         for (const row of subjectRows) {
             if (row.subjectName.toLowerCase() === classSubject.subjectName.toLowerCase() || row.subjectCode.toLowerCase() === classSubject.subjectCode.toLowerCase()) {
-                const col = quarter === 1 ? row.q1 : quarter === 2 ? row.q2 : quarter === 3 ? row.q3 : row.q4;
-                frozenGradeByRecordId.set(row.recordId, col !== null && col !== undefined ? Number(col) : null);
+                frozenSubjectByRecordId.set(row.recordId, {
+                    rowId: row.id,
+                    grade: extractQuarterValue(row, quarter),
+                });
             }
         }
+        const componentsBySubjectRowId = groupComponentsBySubjectRowId(componentRows);
+        const allAssessments = gradebook.assessment ?? [];
 
         const isSubjectSubmitted = submission?.status === "submitted";
 
         const students: SubjectStudentRow[] = gradebook.student.map((s) => {
             const record = recordByEnrollment.get(s.enrollmentId);
-            const frozenGrade = record ? (frozenGradeByRecordId.get(record.id) ?? null) : null;
+            const frozenSubj = record ? frozenSubjectByRecordId.get(record.id) : undefined;
+            const frozenGrade = frozenSubj?.grade ?? null;
             const isStudentSubmitted = isSubjectSubmitted || frozenGrade !== null;
+            const useFrozen = isStudentSubmitted && frozenSubj !== undefined && frozenGrade !== null;
             const latestReq = latestRequestByEnrollmentId.get(s.enrollmentId);
 
             const writtenWorkScore = s.writtenWorkScore ?? (s.scores && gradebook.assessment ? computeAssessmentTypeScore(gradebook.assessment as any, "written_work", s.scores) : null);
             const performanceTaskScore = s.performanceTaskScore ?? (s.scores && gradebook.assessment ? computeAssessmentTypeScore(gradebook.assessment as any, "performance_task", s.scores) : null);
             const quarterlyAssessmentScore = s.quarterlyAssessmentScore ?? (s.scores && gradebook.assessment ? computeAssessmentTypeScore(gradebook.assessment as any, "quarterly_assessment", s.scores) : null);
+
+            let componentGrades: QuarterComponentGrade[] = [];
+            if (useFrozen) {
+                componentGrades = mapFrozenComponentsForQuarter(
+                    componentsBySubjectRowId.get(frozenSubj.rowId) ?? [],
+                    quarter
+                );
+            } else if (s.componentGrades && s.componentGrades.length > 0) {
+                componentGrades = s.componentGrades.map((comp: ComponentGrade) => {
+                    const compAssessments = allAssessments.filter((a) => a.componentId === comp.componentId);
+                    const scoresMap = s.scores ?? {};
+                    return {
+                        componentId: comp.componentId,
+                        componentName: comp.componentName,
+                        componentCode: comp.componentCode,
+                        weight: Number(comp.weight),
+                        quarterGrade: comp.grade,
+                        writtenWorkScore: computeAssessmentTypeScore(compAssessments as any, "written_work", scoresMap),
+                        performanceTaskScore: computeAssessmentTypeScore(compAssessments as any, "performance_task", scoresMap),
+                        quarterlyAssessmentScore: computeAssessmentTypeScore(compAssessments as any, "quarterly_assessment", scoresMap),
+                    };
+                });
+            }
 
             return {
                 enrollmentId: s.enrollmentId,
@@ -971,8 +1122,9 @@ export async function getSubjectClassRecordsService(
                 attendancePresentDays: s.attendance?.presentDays ?? 0,
                 attendanceTotalDays: s.attendance?.totalDays ?? 0,
                 attendanceRate: s.attendance?.percentage ?? null,
-                quarterGrade: isStudentSubmitted && frozenGrade !== null ? frozenGrade : s.quarterGrade,
-                source: isStudentSubmitted && frozenGrade !== null ? "frozen" : "computed",
+                quarterGrade: useFrozen ? frozenGrade : s.quarterGrade,
+                ...(componentGrades.length > 0 ? { componentGrades } : {}),
+                source: useFrozen ? "frozen" : "computed",
                 isFrozen: isStudentSubmitted,
                 status: isStudentSubmitted ? "submitted" : "pending",
                 submittedAt: submission?.status === "submitted" ? normalizeSubmissionDate(submission.submittedAt) : null,
@@ -1004,6 +1156,13 @@ export async function getSubjectClassRecordsService(
             classSection: classSubject.classSection,
             classGradeLevel: classSubject.classGradeLevel,
             quarter,
+            hasComponents: Boolean(gradebook.hasComponents),
+            components: (gradebook.components ?? []).map((c) => ({
+                id: c.id,
+                name: c.name,
+                code: c.code,
+                weight: Number(c.weight),
+            })),
             isSubjectSubmitted,
             submittedAt: submission ? normalizeSubmissionDate(submission.submittedAt) : null,
             submittedBy: submission?.submittedBy ?? null,

@@ -8,10 +8,15 @@ dotenv.config({ path: envPath, override: true });
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getDBPoolConnection } from "../config/database.js";
 import { SAMPLE_STUDENTS, type SampleStudent } from "../constant/sampleStudents.js";
-import { CLASSROOM_SEEDS } from "./classrooms.seeder.js";
+import { CLASSROOM_SEEDS, CLASS_SUBJECT_PLAN } from "./classrooms.seeder.js";
 import { FACULTY_SEEDS, formatFacultyName } from "./faculties.seeder.js";
 import { ACTIVE_SCHOOL_YEAR_SPEC, findOrCreateSchoolYear } from "./schoolYears.seeder.js";
-import { ensureSubjectsExist, SUBJECT_SEEDS } from "./subjects.seeder.js";
+import {
+    ensureMapehComponentsExist,
+    ensureSubjectsExist,
+    MAPEH_SUBJECT_CODE,
+    SUBJECT_SEEDS,
+} from "./subjects.seeder.js";
 import { hashDefaultPassword, runIfDirectCli, sql, upsertStudentAccountAndProfile } from "./utils.js";
 
 export { SAMPLE_STUDENTS };
@@ -162,10 +167,25 @@ export async function seedStudentsOnly(): Promise<{ totalProcessed: number; newl
             );
         }
 
-        // 4. Ensure core subjects exist cleanly from subjects.seeder
-        const coreCodes = SUBJECT_SEEDS.slice(0, 5).map((s) => s.code);
-        const subjectMap = await ensureSubjectsExist(connection, coreCodes);
-        const subjectIds = coreCodes.map((code) => subjectMap.get(code)!);
+        // 4. Ensure curriculum subjects and composite sub-components exist cleanly
+        const allSubjectCodes = SUBJECT_SEEDS.map((s) => s.code);
+        const subjectMap = await ensureSubjectsExist(connection, allSubjectCodes);
+        const mapehId = subjectMap.get(MAPEH_SUBJECT_CODE);
+        if (mapehId !== undefined) {
+            await ensureMapehComponentsExist(connection, mapehId);
+        }
+        const subjectIds = allSubjectCodes.map((code) => subjectMap.get(code)!);
+
+        const [csRows] = await connection.execute<RowDataPacket[]>(
+            "SELECT DISTINCT classId, subjectId FROM class_subjects ORDER BY classId, subjectId"
+        );
+        const subjectIdsByClassId = new Map<number, number[]>();
+        for (const row of csRows) {
+            const cId = Number(row.classId);
+            const list = subjectIdsByClassId.get(cId) ?? [];
+            list.push(Number(row.subjectId));
+            subjectIdsByClassId.set(cId, list);
+        }
 
         const { studentIdByLrn, newlyAdded } = await ensureSampleStudentsSeeded(connection, SAMPLE_STUDENTS);
 
@@ -188,10 +208,19 @@ export async function seedStudentsOnly(): Promise<{ totalProcessed: number; newl
                 );
                 const enrollmentId = enRes.insertId;
 
-                for (let si = 0; si < Math.min(2, subjectIds.length); si += 1) {
+                const assignedIds = subjectIdsByClassId.get(targetClassroom.id);
+                const planEntry = CLASS_SUBJECT_PLAN.find(([ci]) => ci === classIdx);
+                const targetSubjectIds =
+                    assignedIds && assignedIds.length > 0
+                        ? assignedIds
+                        : planEntry
+                            ? planEntry[1].map((idx) => subjectIds[idx]!).filter((id) => Number.isFinite(id))
+                            : subjectIds.slice(0, 5);
+
+                for (const subjectId of targetSubjectIds) {
                     await connection.execute(
                         "INSERT IGNORE INTO enrollment_details(enrollmentId, subjectId) VALUES(?,?)",
-                        sql(enrollmentId, subjectIds[si]!)
+                        sql(enrollmentId, subjectId)
                     );
                 }
 

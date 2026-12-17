@@ -1,4 +1,4 @@
-import type { PoolConnection, ResultSetHeader } from "mysql2/promise";
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { CLASSROOM_SEEDS, CLASS_SUBJECT_PLAN } from "./classrooms.seeder.js";
 import { FACULTY_SEEDS, formatFacultyName } from "./faculties.seeder.js";
 import { sql } from "./utils.js";
@@ -30,7 +30,7 @@ export async function seedEnrollments(
     return enrollmentIds;
 }
 
-/** Seeds initial subject selections (`enrollment_details`) for active enrollments. */
+/** Seeds all configured classroom subject selections (`enrollment_details`) for active enrollments. */
 export async function seedEnrollmentDetails(
     connection: PoolConnection,
     enrollmentIds: number[],
@@ -38,16 +38,44 @@ export async function seedEnrollmentDetails(
     subjectIds: number[]
 ): Promise<void> {
     console.log("Seeding enrollment_details...");
-    for (let i = 0; i < enrollmentIds.length; i += 1) {
-        const classIdx = getStudentClassroomIndex(i, classroomCount);
-        const planEntry = CLASS_SUBJECT_PLAN.find(([ci]) => ci === classIdx);
-        if (!planEntry) continue;
+    const [enrollmentClassRows] = await connection.execute<RowDataPacket[]>(
+        "SELECT id AS enrollmentId, classId FROM enrollments"
+    );
+    const classIdByEnrollmentId = new Map<number, number>(
+        enrollmentClassRows.map((row) => [Number(row.enrollmentId), Number(row.classId)])
+    );
 
-        const [, subjectIdxs] = planEntry;
-        for (let si = 0; si < Math.min(2, subjectIdxs.length); si += 1) {
+    const [classSubjectRows] = await connection.execute<RowDataPacket[]>(
+        "SELECT DISTINCT classId, subjectId FROM class_subjects ORDER BY classId, subjectId"
+    );
+    const subjectIdsByClassId = new Map<number, number[]>();
+    for (const row of classSubjectRows) {
+        const cId = Number(row.classId);
+        const list = subjectIdsByClassId.get(cId) ?? [];
+        list.push(Number(row.subjectId));
+        subjectIdsByClassId.set(cId, list);
+    }
+
+    for (let i = 0; i < enrollmentIds.length; i += 1) {
+        const enrollmentId = enrollmentIds[i]!;
+        const classId = classIdByEnrollmentId.get(enrollmentId);
+        const assignedSubjectIds = classId !== undefined ? subjectIdsByClassId.get(classId) : undefined;
+
+        let targetSubjectIds: number[];
+        if (assignedSubjectIds && assignedSubjectIds.length > 0) {
+            targetSubjectIds = assignedSubjectIds;
+        } else {
+            const classIdx = getStudentClassroomIndex(i, classroomCount);
+            const planEntry = CLASS_SUBJECT_PLAN.find(([ci]) => ci === classIdx);
+            targetSubjectIds = planEntry
+                ? planEntry[1].map((subjIdx) => subjectIds[subjIdx]!).filter((id) => Number.isFinite(id))
+                : [];
+        }
+
+        for (const subjectId of targetSubjectIds) {
             await connection.execute(
                 "INSERT INTO enrollment_details(enrollmentId, subjectId) VALUES(?,?)",
-                sql(enrollmentIds[i]!, subjectIds[subjectIdxs[si]!]!)
+                sql(enrollmentId, subjectId)
             );
         }
     }

@@ -26,6 +26,20 @@ export interface StudentAcademicRecordSubjectRow {
     q4: number | null;
 }
 
+// Frozen sub-component grades attached to a composite StudentRecordPdfSubject.
+export interface StudentRecordPdfComponent {
+    componentId: number;
+    componentName: string;
+    componentCode: string;
+    weight: number | null;
+    q1: number | null;
+    q2: number | null;
+    q3: number | null;
+    q4: number | null;
+    finalRating: number | null;
+    remarks: "Passed" | "Failed" | "";
+}
+
 // Frozen per-subject grades ready for the SF10 PDF render (name/code snapshots
 // survive subject renames/deletes — see docs/classroom-subject-management.md).
 export interface StudentRecordPdfSubject {
@@ -37,6 +51,7 @@ export interface StudentRecordPdfSubject {
     q4: number | null;
     finalRating: number | null;
     remarks: "Passed" | "Failed" | "";
+    components?: StudentRecordPdfComponent[];
 }
 
 // One school year's frozen record for the SF10 PDF: record snapshots + grades.
@@ -69,11 +84,23 @@ export interface QuarterSubmissionRow {
 
 // ---------------- API response types ----------------
 
+export interface QuarterComponentGrade {
+    componentId: number;
+    componentName: string;
+    componentCode: string;
+    weight: number | null;
+    quarterGrade: number | null;
+    writtenWorkScore?: number | null;
+    performanceTaskScore?: number | null;
+    quarterlyAssessmentScore?: number | null;
+}
+
 export interface ClassRecordSubject {
     classSubjectId: number;
     subjectId: number;
     subjectName: string;
     subjectCode: string;
+    hasComponents?: boolean;
 }
 
 export interface StudentSubjectGrade {
@@ -83,6 +110,7 @@ export interface StudentSubjectGrade {
     // The grade to display: computed live while pending, frozen qN once submitted.
     grade: number | null;
     source: "computed" | "frozen";
+    components?: QuarterComponentGrade[];
 }
 
 export interface StudentClassRecordRow {
@@ -173,6 +201,7 @@ export interface SubjectStudentRow {
     attendanceTotalDays: number;
     attendanceRate: number | null;
     quarterGrade: number | null;
+    componentGrades?: QuarterComponentGrade[];
     source: "computed" | "frozen";
     isFrozen: boolean;
     status: QuarterSubmissionStatus;
@@ -237,6 +266,8 @@ export interface SubjectClassRecordResponse {
     classSection: string;
     classGradeLevel: number;
     quarter: number;
+    hasComponents?: boolean;
+    components?: { id: number; name: string; code: string; weight: number }[];
     isSubjectSubmitted: boolean;
     submittedAt: string | null;
     submittedBy: number | null;

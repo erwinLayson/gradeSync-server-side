@@ -1,4 +1,4 @@
-import type { PoolConnection, ResultSetHeader } from "mysql2/promise";
+import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import type { AssessmentType } from "../constant/assessment.js";
 import { submitStudentRecordService } from "../service/studentRecord.js";
 import { sql } from "./utils.js";
@@ -6,6 +6,7 @@ import { sql } from "./utils.js";
 /** Student indices in `SAMPLE_STUDENTS` whose active-term gradebook + attendance are populated. */
 export const DEMO_GRADEBOOK_ROOM_A_STUDENT_INDICES = [0, 5] as const;
 export const DEMO_GRADEBOOK_ROOM_B_STUDENT_INDICES = [1, 6] as const;
+export const DEMO_GRADEBOOK_ROOM_D_STUDENT_INDICES = [3, 8] as const;
 
 interface AssessmentSeed {
     type: AssessmentType;
@@ -60,6 +61,38 @@ export async function seedGradingDemoData(
 
     const roomAEnrollments = DEMO_GRADEBOOK_ROOM_A_STUDENT_INDICES.map((i) => enrollmentIds[i]!);
     const roomBEnrollments = DEMO_GRADEBOOK_ROOM_B_STUDENT_INDICES.map((i) => enrollmentIds[i]!);
+    const roomDEnrollments = DEMO_GRADEBOOK_ROOM_D_STUDENT_INDICES.map((i) => enrollmentIds[i]!).filter((id) =>
+        Number.isFinite(id)
+    );
+
+    const [classSubjectMetaRows] = await connection.execute<RowDataPacket[]>(
+        `SELECT cs.id AS csId, cs.classId, cs.subjectId
+         FROM class_subjects cs`
+    );
+    const subjectIdByCsId = new Map<number, number>(
+        classSubjectMetaRows.map((row) => [Number(row.csId), Number(row.subjectId)])
+    );
+
+    const [componentRows] = await connection.execute<RowDataPacket[]>(
+        `SELECT id, parentSubjectId, name, code, weight
+         FROM subject_components
+         ORDER BY parentSubjectId ASC, id ASC`
+    );
+    const componentsBySubjectId = new Map<
+        number,
+        { id: number; name: string; code: string; weight: number }[]
+    >();
+    for (const row of componentRows) {
+        const parentId = Number(row.parentSubjectId);
+        const list = componentsBySubjectId.get(parentId) ?? [];
+        list.push({
+            id: Number(row.id),
+            name: String(row.name),
+            code: String(row.code),
+            weight: Number(row.weight),
+        });
+        componentsBySubjectId.set(parentId, list);
+    }
 
     const gradeSeeds: GradeSeed[] = [
         {
@@ -172,6 +205,7 @@ export async function seedGradingDemoData(
 
     let assessmentCount = 0;
     let scoreCount = 0;
+    const seededQuarterKeys = new Set<string>();
 
     for (const gradeSeed of gradeSeeds) {
         const csId = csByClassSubject.get(`${gradeSeed.classIdx}-${gradeSeed.subjectIdx}`);
@@ -180,6 +214,7 @@ export async function seedGradingDemoData(
                 `Seed grading: no class_subjects row for classroom ${gradeSeed.classIdx}, subject ${gradeSeed.subjectIdx}`
             );
         }
+        seededQuarterKeys.add(`${csId}-${gradeSeed.quarter}`);
 
         const assessmentIds: number[] = [];
         for (const a of gradeSeed.assessments) {
@@ -203,6 +238,112 @@ export async function seedGradingDemoData(
                     sql(assessmentIds[ai]!, studentList[si]!, score)
                 );
                 scoreCount += 1;
+            }
+        }
+    }
+
+    // Seed remaining subjects for Room A and Room B (including any composite subjects
+    // configured with subject_components) so Q1 submissions have complete data, plus
+    // live Q1/Q2 component demo assessments for composite subjects (e.g. MAPEH101).
+    async function seedGenericClassSubjectQuarter(
+        csId: number,
+        quarter: number,
+        studentList: number[],
+        seedOffset: number
+    ): Promise<void> {
+        const subjectId = subjectIdByCsId.get(csId);
+        if (subjectId === undefined || studentList.length === 0) return;
+
+        const components = componentsBySubjectId.get(subjectId) ?? [];
+        const baseDatePrefix = quarter === 1 ? "2026-09-" : "2026-11-";
+
+        if (components.length > 0) {
+            for (let ci = 0; ci < components.length; ci += 1) {
+                const comp = components[ci]!;
+                const compTemplates: { type: AssessmentType; title: string; maxScore: number; day: string; ratios: [number, number] }[] = [
+                    { type: "written_work", title: `${comp.name}: Written Quiz`, maxScore: 20, day: "08", ratios: [0.9, 0.8] },
+                    { type: "performance_task", title: `${comp.name}: Practical Task`, maxScore: 30, day: "16", ratios: [0.92, 0.82] },
+                    { type: "quarterly_assessment", title: `${comp.name}: Quarter Exam`, maxScore: 40, day: "24", ratios: [0.88, 0.78] },
+                ];
+
+                for (const tpl of compTemplates) {
+                    const [aRes] = await connection.execute<ResultSetHeader>(
+                        "INSERT INTO assessments(classSubjectId, componentId, quarter, type, title, maxScore, dateGiven) VALUES(?,?,?,?,?,?,?)",
+                        sql(csId, comp.id, quarter, tpl.type, tpl.title, tpl.maxScore, `${baseDatePrefix}${tpl.day}`)
+                    );
+                    assessmentCount += 1;
+
+                    for (let si = 0; si < studentList.length; si += 1) {
+                        const baseRatio = tpl.ratios[si % tpl.ratios.length]!;
+                        const compDelta = ((ci + seedOffset) % 3 - 1) * 0.03;
+                        const earned = Math.max(1, Math.min(tpl.maxScore, Math.round(tpl.maxScore * (baseRatio + compDelta))));
+                        await connection.execute(
+                            "INSERT INTO student_scores(assessmentId, enrollmentId, score) VALUES(?,?,?)",
+                            sql(aRes.insertId, studentList[si]!, earned)
+                        );
+                        scoreCount += 1;
+                    }
+                }
+            }
+            return;
+        }
+
+        const flatTemplates: { type: AssessmentType; title: string; maxScore: number; day: string; ratios: [number, number] }[] = [
+            { type: "written_work", title: `Q${quarter} Written Work 1`, maxScore: 20, day: "10", ratios: [0.88, 0.8] },
+            { type: "performance_task", title: `Q${quarter} Performance Task 1`, maxScore: 30, day: "18", ratios: [0.9, 0.83] },
+            { type: "quarterly_assessment", title: `Q${quarter} Periodical Exam`, maxScore: 50, day: "26", ratios: [0.86, 0.78] },
+        ];
+
+        for (const tpl of flatTemplates) {
+            const [aRes] = await connection.execute<ResultSetHeader>(
+                "INSERT INTO assessments(classSubjectId, quarter, type, title, maxScore, dateGiven) VALUES(?,?,?,?,?,?)",
+                sql(csId, quarter, tpl.type, tpl.title, tpl.maxScore, `${baseDatePrefix}${tpl.day}`)
+            );
+            assessmentCount += 1;
+
+            for (let si = 0; si < studentList.length; si += 1) {
+                const baseRatio = tpl.ratios[si % tpl.ratios.length]!;
+                const delta = (seedOffset % 3 - 1) * 0.02;
+                const earned = Math.max(1, Math.min(tpl.maxScore, Math.round(tpl.maxScore * (baseRatio + delta))));
+                await connection.execute(
+                    "INSERT INTO student_scores(assessmentId, enrollmentId, score) VALUES(?,?,?)",
+                    sql(aRes.insertId, studentList[si]!, earned)
+                );
+                scoreCount += 1;
+            }
+        }
+    }
+
+    const classRoomsToPopulate: { classIdx: number; studentList: number[] }[] = [
+        { classIdx: 0, studentList: roomAEnrollments },
+        { classIdx: 1, studentList: roomBEnrollments },
+    ];
+
+    let offsetCounter = 0;
+    for (const target of classRoomsToPopulate) {
+        for (const [key, csId] of csByClassSubject.entries()) {
+            if (!key.startsWith(`${target.classIdx}-`)) continue;
+            if (!seededQuarterKeys.has(`${csId}-1`)) {
+                seededQuarterKeys.add(`${csId}-1`);
+                await seedGenericClassSubjectQuarter(csId, 1, target.studentList, offsetCounter);
+                offsetCounter += 1;
+            }
+            const subjectId = subjectIdByCsId.get(csId);
+            if (subjectId !== undefined && (componentsBySubjectId.get(subjectId)?.length ?? 0) > 0 && !seededQuarterKeys.has(`${csId}-2`)) {
+                seededQuarterKeys.add(`${csId}-2`);
+                await seedGenericClassSubjectQuarter(csId, 2, target.studentList, offsetCounter + 1);
+            }
+        }
+    }
+
+    // Room D composite subjects stay unsubmitted (live computed Q1 demo for Diana & Ivan).
+    if (roomDEnrollments.length > 0) {
+        for (const [key, csId] of csByClassSubject.entries()) {
+            if (!key.startsWith("3-")) continue;
+            const subjectId = subjectIdByCsId.get(csId);
+            if (subjectId !== undefined && (componentsBySubjectId.get(subjectId)?.length ?? 0) > 0 && !seededQuarterKeys.has(`${csId}-1`)) {
+                seededQuarterKeys.add(`${csId}-1`);
+                await seedGenericClassSubjectQuarter(csId, 1, roomDEnrollments, offsetCounter + 2);
             }
         }
     }
