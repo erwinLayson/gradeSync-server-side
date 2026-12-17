@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
-import { HTMLRenderer } from "../helper/HTMLRenderer.js";
+import { HTMLRenderer, getLocalPublicBaseUrl } from "../helper/HTMLRenderer.js";
 import { pdfFormatter } from "../helper/pdfFormater.js";
 
 // Service functions 
@@ -42,6 +42,7 @@ export async function studentReportCardController(req: Request<{ enrollmentId: s
             signature: signature?.dataUrl ?? null,
             logo: logo?.dataUrl ?? null,
             numQuarters,
+            publicBaseUrl: getLocalPublicBaseUrl(req),
         });
 
         const pdfFormat = {
@@ -140,6 +141,7 @@ export async function bulkStudentReportCardController(
                 signature: signature?.dataUrl ?? null,
                 logo: logo?.dataUrl ?? null,
                 numQuarters,
+                publicBaseUrl: getLocalPublicBaseUrl(req),
             });
 
             // Append with page break between cards

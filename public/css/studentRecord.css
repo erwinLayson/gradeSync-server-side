@@ -1,0 +1,487 @@
+/* ============================================================================
+ * Student Record (SF10 / Form 137) — Independent Module Root Configuration
+ * Single source of truth for typography, spacing, dimensions, and visuals.
+ * ============================================================================ */
+:root {
+    /* Page dimensions & printable area */
+    --record-page-width: 8.5in;
+    --record-page-height: 13in;
+    --record-page-margin-y: 0.28in;
+    --record-page-margin-x: 0.35in;
+
+    /* Typography */
+    --record-font-family: 'Times New Roman', Times, serif;
+    --record-title-font-size: 12px;
+    --record-section-font-size: 10.5px;
+    --record-font-size: 10px;
+    --record-subject-font-size: 10px;
+    --record-table-font-size: 10px;
+    --record-label-font-size: 9px;
+    --record-sub-font-size: 9px;
+    --record-font-weight-normal: 400;
+    --record-font-weight-semibold: 600;
+    --record-font-weight-bold: 700;
+    --record-sub-font-style: italic;
+    --record-line-height: 1.25;
+    --record-title-line-height: 1.2;
+    --record-table-line-height: 1.2;
+    --record-label-line-height: 1.15;
+    --record-sub-line-height: 1.15;
+    --record-cert-line-height: 1.3;
+
+    /* Spacing */
+    --record-margin: 0;
+    --record-padding: 0;
+    --record-page-gap: 6px;
+    --record-header-padding: 0 12px;
+    --record-header-gap: 16px;
+    --record-header-title-margin-top: 2px;
+    --record-header-gap-y: 1px;
+    --record-banner-padding: 2px 6px;
+    --record-info-padding: 3px 8px;
+    --record-info-gap: 10px;
+    --record-elig-padding: 3px 8px;
+    --record-cred-padding: 2px 8px 3px;
+    --record-grid-gap: 8px;
+    --record-field-gap: 4px;
+    --record-field-value-padding: 0 4px;
+    --record-checkbox-margin: 0;
+    --record-block-gap: 2px;
+    --record-school-bar-padding: 2px 8px;
+    --record-school-bar-gap: 8px;
+    --record-cell-padding: 2px 5px;
+    --record-sub-cell-padding: 1.5px 5px;
+    --record-sub-indent: 16px;
+    --record-remedial-divider-padding: 3px 0;
+    --record-remedial-cell-padding: 6px 5px;
+    --record-remedial-date-gap: 12px;
+    --record-cert-padding-top: 5px;
+    --record-cert-margin-top: 2px;
+    --record-cert-title-margin-bottom: 4px;
+    --record-cert-gap: 4px;
+    --record-cert-line-gap: 6px;
+    --record-cert-blank-padding: 0 8px;
+    --record-signers-padding: 24px 16px 0;
+    --record-signers-gap: 32px;
+    --record-signer-value-padding: 0 8px 2px;
+    --record-signer-caption-padding-top: 2px;
+
+    /* Dimensions & column proportions */
+    --record-container-width: 100%;
+    --record-logo-size: 52px;
+    --record-field-min-width: 60px;
+    --record-cert-blank-min-width: 72px;
+    --record-cert-blank-wide-min-width: 120px;
+    --record-signer-min-width: 140px;
+    --record-signature-width: 34mm;
+    --record-signature-height: 11mm;
+    --record-col-subject-width: 24%;
+    --record-col-code-width: 22%;
+    --record-col-quarter-4-width: 7%;
+    --record-col-quarter-3-width: 9.3%;
+    --record-col-final-width: 11%;
+    --record-col-remarks-width: 15%;
+
+    /* Visual properties */
+    --record-text-color: #111827;
+    --record-sub-text-color: #374151;
+    --record-border-width: 1px;
+    --record-border-color: #111827;
+    --record-border: var(--record-border-width) solid var(--record-border-color);
+    --record-underline-color: #374151;
+    --record-cert-divider-color: #9ca3af;
+    --record-banner-bg: #e5e7eb;
+    --record-remedial-divider-bg: #d1d5db;
+    --record-border-radius: 0;
+    --record-banner-letter-spacing: 0.02em;
+    --record-cert-letter-spacing: 0.04em;
+}
+
+@page {
+    size: 8.5in 13in;
+    margin: 0.28in 0.35in;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: var(--record-font-family);
+    font-size: var(--record-font-size);
+    line-height: var(--record-line-height);
+    color: var(--record-text-color);
+    margin: var(--record-margin);
+    padding: var(--record-padding);
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+}
+
+.sf10-page {
+    width: var(--record-container-width);
+    display: flex;
+    flex-direction: column;
+    gap: var(--record-page-gap);
+}
+
+.page-break,
+.sf10-page + .sf10-page {
+    page-break-before: always;
+    break-before: page;
+}
+
+.sf10-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--record-header-gap);
+    padding: var(--record-header-padding);
+}
+
+.sf10-logo {
+    width: var(--record-logo-size);
+    height: var(--record-logo-size);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.sf10-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.sf10-header-text {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--record-header-gap-y);
+}
+
+.sf10-header-text .sf10-country {
+    font-size: var(--record-font-size);
+}
+
+.sf10-header-text h1 {
+    font-size: var(--record-title-font-size);
+    font-weight: var(--record-font-weight-bold);
+    margin: var(--record-header-title-margin-top) 0 0;
+    line-height: var(--record-title-line-height);
+}
+
+.sf10-header-text .sf10-subtitle {
+    font-size: var(--record-label-font-size);
+}
+
+.sf10-box {
+    border: var(--record-border);
+    border-radius: var(--record-border-radius);
+}
+
+.sf10-banner {
+    width: var(--record-container-width);
+    background-color: var(--record-banner-bg);
+    text-align: center;
+    font-size: var(--record-section-font-size);
+    font-weight: var(--record-font-weight-bold);
+    padding: var(--record-banner-padding);
+    letter-spacing: var(--record-banner-letter-spacing);
+    border-bottom: var(--record-border);
+}
+
+.sf10-banner--standalone {
+    border: var(--record-border);
+}
+
+.sf10-info-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--record-info-gap);
+    padding: var(--record-info-padding);
+    font-size: var(--record-font-size);
+}
+
+.sf10-info-row--bordered {
+    border-bottom: var(--record-border);
+}
+
+.sf10-field {
+    display: flex;
+    align-items: baseline;
+    gap: var(--record-field-gap);
+    min-width: 0;
+}
+
+.sf10-field--grow {
+    flex: 1 1 0%;
+}
+
+.sf10-checkbox {
+    margin: var(--record-checkbox-margin);
+}
+
+.sf10-field-label {
+    font-size: var(--record-label-font-size);
+    white-space: nowrap;
+}
+
+.sf10-field-value {
+    font-size: var(--record-font-size);
+    font-weight: var(--record-font-weight-semibold);
+    border-bottom: var(--record-border-width) solid var(--record-underline-color);
+    min-width: var(--record-field-min-width);
+    padding: var(--record-field-value-padding);
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sf10-field-value--plain {
+    border-bottom: none;
+    padding: 0;
+    text-align: left;
+}
+
+.sf10-elig-grid {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr;
+    align-items: center;
+    gap: var(--record-grid-gap);
+    padding: var(--record-elig-padding);
+    font-size: var(--record-font-size);
+}
+
+.sf10-cred-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1.1fr 1.4fr;
+    align-items: baseline;
+    gap: var(--record-grid-gap);
+    padding: var(--record-cred-padding);
+    font-size: var(--record-font-size);
+}
+
+.sf10-record-block {
+    display: flex;
+    flex-direction: column;
+    gap: var(--record-block-gap);
+    break-inside: avoid;
+    page-break-inside: avoid;
+}
+
+.sf10-school-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--record-school-bar-gap);
+    border: var(--record-border);
+    padding: var(--record-school-bar-padding);
+    font-size: var(--record-font-size);
+}
+
+.sf10-school-bar-item {
+    display: flex;
+    gap: var(--record-field-gap);
+    align-items: baseline;
+}
+
+table.sf10-table {
+    width: var(--record-container-width);
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: var(--record-table-font-size);
+}
+
+table.sf10-table td,
+table.sf10-table th {
+    border: var(--record-border);
+    padding: var(--record-cell-padding);
+    line-height: var(--record-table-line-height);
+    vertical-align: middle;
+    overflow-wrap: break-word;
+}
+
+table.sf10-table th {
+    font-weight: var(--record-font-weight-normal);
+    text-align: left;
+}
+
+table.sf10-table tbody tr:not(.sub-component-row):not(.remedial-divider-tr):not(.remedial-classes-tr) > td:first-child {
+    font-size: var(--record-subject-font-size);
+    font-weight: var(--record-font-weight-semibold);
+}
+
+.sf10-th-label {
+    display: block;
+    font-size: var(--record-label-font-size);
+    line-height: var(--record-label-line-height);
+}
+
+.sf10-th-value {
+    display: block;
+    font-size: var(--record-font-size);
+    font-weight: var(--record-font-weight-semibold);
+    line-height: var(--record-table-line-height);
+}
+
+.sub-component-row td {
+    font-weight: var(--record-font-weight-normal);
+    font-size: var(--record-sub-font-size);
+    color: var(--record-sub-text-color);
+    padding: var(--record-sub-cell-padding);
+    line-height: var(--record-sub-line-height);
+}
+
+.sub-component-row > td:first-child {
+    padding-left: var(--record-sub-indent);
+    font-style: var(--record-sub-font-style);
+}
+
+.remedial-divider-tr td {
+    background-color: var(--record-remedial-divider-bg);
+    padding: var(--record-remedial-divider-padding);
+}
+
+.sf10-remedial-dates {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--record-remedial-date-gap);
+}
+
+.remedial-classes-tr td {
+    padding: var(--record-remedial-cell-padding);
+}
+
+.sf10-certification {
+    border-top: var(--record-border-width) dashed var(--record-cert-divider-color);
+    padding-top: var(--record-cert-padding-top);
+    margin-top: var(--record-cert-margin-top);
+    break-inside: avoid;
+    page-break-inside: avoid;
+    font-size: var(--record-font-size);
+}
+
+.sf10-cert-title {
+    text-align: center;
+    font-size: var(--record-section-font-size);
+    font-weight: var(--record-font-weight-bold);
+    margin: 0 0 var(--record-cert-title-margin-bottom);
+    letter-spacing: var(--record-cert-letter-spacing);
+}
+
+.sf10-cert-lines {
+    display: flex;
+    flex-direction: column;
+    gap: var(--record-cert-gap);
+}
+
+.sf10-cert-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--record-cert-line-gap);
+    line-height: var(--record-cert-line-height);
+}
+
+.sf10-cert-blank {
+    display: inline-block;
+    border-bottom: var(--record-border);
+    font-weight: var(--record-font-weight-semibold);
+    text-align: center;
+    padding: var(--record-cert-blank-padding);
+    min-width: var(--record-cert-blank-min-width);
+}
+
+.sf10-cert-blank--wide {
+    min-width: var(--record-cert-blank-wide-min-width);
+}
+
+.sf10-signers {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: var(--record-signers-gap);
+    padding: var(--record-signers-padding);
+}
+
+.sf10-signer-box,
+.sf10-signers .school-head-signature-area {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: var(--record-signer-min-width);
+}
+
+.sf10-signer-value {
+    display: inline-block;
+    min-width: var(--record-signer-min-width);
+    text-align: center;
+    font-weight: var(--record-font-weight-semibold);
+    font-size: var(--record-font-size);
+    padding: var(--record-signer-value-padding);
+    border-bottom: var(--record-border);
+}
+
+.sf10-signer-caption {
+    font-size: var(--record-label-font-size);
+    text-align: center;
+    padding-top: var(--record-signer-caption-padding-top);
+}
+
+/* SF10: overlay the saved signature cleanly above the printed principal
+   name without affecting surrounding text spacing. */
+.school-head-signature-area {
+    position: relative;
+}
+
+.school-head-signature-image {
+    position: absolute;
+    left: 50%;
+    bottom: 100%;
+    transform: translate(-50%, 38%);
+    width: var(--record-signature-width);
+    height: var(--record-signature-height);
+    object-fit: contain;
+    object-position: center bottom;
+    pointer-events: none;
+}
+
+.text-xxs {
+    font-size: var(--record-font-size);
+}
+
+.text-center {
+    text-align: center !important;
+}
+
+.font-semibold {
+    font-weight: var(--record-font-weight-semibold);
+}
+
+.subject-column {
+    width: var(--record-col-subject-width);
+}
+
+.code-column {
+    width: var(--record-col-code-width);
+}
+
+.four-quarters .quarter-column {
+    width: var(--record-col-quarter-4-width);
+}
+
+.three-quarters .quarter-column {
+    width: var(--record-col-quarter-3-width);
+}
+
+.final-column {
+    width: var(--record-col-final-width);
+}
+
+.remarks-column {
+    width: var(--record-col-remarks-width);
+}

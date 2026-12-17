@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { describe, expect, it } from "vitest";
 
 import { HTMLRenderer } from "../src/helper/HTMLRenderer.js";
@@ -80,9 +82,12 @@ describe("PDF school-head signature rendering", () => {
 
         expect(countSignatureImages(html)).toBe(2);
         expect(html.match(new RegExp(`src="${SIGNATURE_DATA_URL}"`, "g"))?.length).toBe(2);
-        // The positioning container must be present and the image must be out of flow.
+        // The positioning container must be present and the image must be out of flow via the external CSS.
         expect(html.match(/class="grid school-head-signature-area"/g)?.length).toBe(2);
-        expect(html).toContain("position: absolute");
+        expect(html).not.toContain("<style");
+        expect(html).toContain('/css/studentRecord.css');
+        const css = fs.readFileSync(path.join(process.cwd(), "public", "css", "studentRecord.css"), "utf-8");
+        expect(css).toContain("position: absolute");
     });
 
     it("keeps the SF10 containers but omits the image when none is saved", () => {
@@ -100,7 +105,10 @@ describe("PDF school-head signature rendering", () => {
         expect(countSignatureImages(html)).toBe(3);
         expect(html.match(new RegExp(`src="${SIGNATURE_DATA_URL}"`, "g"))?.length).toBe(3);
         expect(html.match(/class="[^"]*school-head-signature-area"/g)?.length).toBe(3);
-        expect(html).toContain("position: absolute");
+        expect(html).not.toContain("<style");
+        expect(html).toContain('/css/studentCard.css');
+        const css = fs.readFileSync(path.join(process.cwd(), "public", "css", "studentCard.css"), "utf-8");
+        expect(css).toContain("position: absolute");
     });
 
     it("keeps the SF9 containers but omits the image when none is saved", () => {

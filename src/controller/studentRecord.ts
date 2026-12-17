@@ -25,7 +25,7 @@ import { BadRequestError } from "../middleware/errors.js";
 import { isValidQuarter } from "../helper/quarterValidation.js";
 import { ROLES } from "../constant/users.js";
 import { FACULTY_ROLES } from "../constant/faculties.js";
-import { HTMLRenderer } from "../helper/HTMLRenderer.js";
+import { HTMLRenderer, getLocalPublicBaseUrl } from "../helper/HTMLRenderer.js";
 import { pdfFormatter } from "../helper/pdfFormater.js";
 
 // ==================== param helpers ====================
@@ -384,7 +384,8 @@ export async function studentRecordController(req: Request<{ id: string }>, res:
             schoolInfo, 
             certification,
             signature: signature?.dataUrl ?? null,
-            numQuarters 
+            numQuarters,
+            publicBaseUrl: getLocalPublicBaseUrl(req)
         }
 
         // ==================  PDF FORMAT ==================

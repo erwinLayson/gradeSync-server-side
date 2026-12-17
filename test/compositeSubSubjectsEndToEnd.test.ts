@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import type { PoolConnection, RowDataPacket } from "mysql2/promise";
 
 // Loads .env / .env.example cleanly while test/setupEnv.ts locks DB_NAME to gradesync_test.
-import "../src/app.js";
+import app from "../src/app.js";
 
 import { HTMLRenderer } from "../src/helper/HTMLRenderer.js";
 import { createSubjectService, updateSubjectService } from "../src/service/subjects.js";
@@ -518,6 +518,30 @@ describe("End-to-End Sub-Subject (Composite) Support", () => {
             expect(mapehAssessments.every((a) => a.componentId !== null)).toBe(true);
         } finally {
             await connection.rollback();
+        }
+    });
+
+    it("serves separated view CSS files statically from public directory", async () => {
+        const server = app.listen(0);
+        try {
+            const addr = server.address();
+            const port = typeof addr === "object" && addr ? addr.port : 0;
+            expect(port).toBeGreaterThan(0);
+
+            for (const cssPath of [
+                "/css/studentRecord.css",
+                "/css/studentCard.css",
+                "/public/css/studentRecord.css",
+                "/public/css/studentCard.css",
+            ]) {
+                const res = await fetch(`http://127.0.0.1:${port}${cssPath}`);
+                expect(res.status).toBe(200);
+                expect(res.headers.get("content-type")).toContain("text/css");
+                const body = await res.text();
+                expect(body).toContain(".school-head-signature-image");
+            }
+        } finally {
+            await new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve())));
         }
     });
 });

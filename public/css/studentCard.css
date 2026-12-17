@@ -1,0 +1,118 @@
+/* ============================================================================
+ * Student Report Card (SF9 / Form 138) — Independent Module Root Configuration
+ * Single source of truth for typography, spacing, dimensions, and visuals.
+ * ============================================================================ */
+:root {
+  /* Page dimensions */
+  --card-page-width: 13in;
+  --card-page-height: 8.5in;
+  --card-page-margin: 0;
+
+  /* Typography */
+  --card-font-family: "Times New Roman", Times, serif;
+  --card-xs-font-size: 8px;
+  --card-sm-font-size: 10pt;
+  --card-md-font-size: 12pt;
+  --card-table-font-size: var(--card-sm-font-size);
+  --card-subject-font-size: var(--card-sm-font-size);
+  --card-sub-font-size: var(--card-sm-font-size);
+  --card-font-weight-normal: 400;
+  --card-font-weight-semibold: 600;
+  --card-font-weight-bold: 700;
+  --card-sub-font-style: italic;
+  --card-line-height: 1.25;
+
+  /* Spacing */
+  --card-margin: 0;
+  --card-padding: 0;
+  --card-cell-padding: 0 5px;
+  --card-md-padding: 5px 10px;
+  --card-sub-indent: 20px;
+
+  /* Dimensions */
+  --card-container-width: 100%;
+  --card-signature-width: 38mm;
+  --card-signature-height: 13mm;
+
+  /* Visual properties */
+  --card-text-color: #000000;
+  --card-border-width: 1.5px;
+  --card-border-color: #000000;
+  --card-border: var(--card-border-width) solid var(--card-border-color);
+  --card-border-radius: 0;
+}
+
+@page {
+  size: 13in 8.5in;
+  margin: 0;
+}
+
+body {
+  padding: var(--card-padding);
+  margin: var(--card-margin);
+  font-family: var(--card-font-family);
+  color: var(--card-text-color);
+}
+
+.text-xs {
+  font-size: var(--card-xs-font-size);
+}
+
+.text-sm {
+  font-size: var(--card-sm-font-size);
+}
+
+.text-md {
+  font-size: var(--card-md-font-size);
+}
+
+table {
+  border-collapse: collapse;
+  width: var(--card-container-width);
+  font-size: var(--card-table-font-size);
+}
+
+td,
+th {
+  padding: var(--card-cell-padding);
+  border: var(--card-border);
+  border-radius: var(--card-border-radius);
+}
+
+.p-md {
+  padding: var(--card-md-padding);
+}
+
+.attendance-table {
+  width: var(--card-container-width);
+  table-layout: fixed;
+}
+
+.card-sub-component-cell {
+  font-size: var(--card-sub-font-size);
+  font-weight: var(--card-font-weight-normal);
+  padding-left: var(--card-sub-indent) !important;
+  font-style: var(--card-sub-font-style);
+}
+
+/* SF9: overlay the saved signature above each printed school-head name
+   without taking part in normal flow, so the report-card layout is
+   unchanged whether or not a signature exists. */
+.school-head-signature-area {
+  position: relative;
+}
+
+.school-head-signature-image {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  /* Dip the overlay down so the handwritten strokes naturally cross the
+     printed school-head name / signature line, instead of covering the
+     certificate text above it. */
+  transform: translate(-50%, 60%);
+  width: var(--card-signature-width);
+  height: var(--card-signature-height);
+  object-fit: contain;
+  object-position: center bottom;
+  pointer-events: none;
+}

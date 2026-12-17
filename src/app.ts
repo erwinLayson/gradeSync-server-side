@@ -12,6 +12,7 @@ dotenv.config({
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import path from "path";
 
 import type { Express } from "express";
 
@@ -64,6 +65,11 @@ app.use(cookieParser());
 // Any mutation drops the cached read responses before it runs, so the next GET
 // reflects the write. Mounted before the routers to cover every module.
 app.use(invalidateCacheOnWrite());
+
+// Serve static assets (including view CSS files under server/public).
+const publicDir = path.join(process.cwd(), "public");
+app.use(express.static(publicDir));
+app.use("/public", express.static(publicDir));
 
 //Use Routes
 app.use("/api", AuthRoutes);

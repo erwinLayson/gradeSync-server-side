@@ -7,79 +7,7 @@
     <% // Respect the school's configured number of grading periods (3 or 4).
        const nq = Number(numQuarters) === 3 ? 3 : 4; %>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <style>
-      @page {
-        size: 13in 8.5in;
-        margin: 0;
-      }
-
-      :root {
-        --font-xs: 8px;
-        --font-sm: 10pt;
-        --font-md: 12pt;
-      }
-
-      body {
-        padding: 0;
-        margin: 0;
-        font-family: "Times New Roman", Times, serif;
-      }
-
-      .text-xs {
-        font-size: var(--font-xs);
-      }
-
-      .text-sm {
-        font-size: var(--font-sm);
-      }
-
-      .text-md {
-        font-size: var(--font-md);
-      }
-
-      table {
-        border-collapse: collapse;
-        width: 100%;
-        font-size: var(--font-sm);
-      }
-
-      td,
-      th {
-        padding: 0 5px;
-        border: 1.5px solid black;
-      }
-
-      .p-md {
-        padding: 5px 10px;
-      }
-
-      .attendance-table {
-        width: 100%;
-        table-layout: fixed;
-      }
-
-      /* SF9: overlay the saved signature above each printed school-head name
-         without taking part in normal flow, so the report-card layout is
-         unchanged whether or not a signature exists. */
-      .school-head-signature-area {
-        position: relative;
-      }
-
-      .school-head-signature-image {
-        position: absolute;
-        left: 50%;
-        bottom: 100%;
-        /* Dip the overlay down so the handwritten strokes naturally cross the
-           printed school-head name / signature line, instead of covering the
-           certificate text above it. */
-        transform: translate(-50%, 60%);
-        width: 38mm;
-        height: 13mm;
-        object-fit: contain;
-        object-position: center bottom;
-        pointer-events: none;
-      }
-    </style>
+    <link rel="stylesheet" href="<%= (typeof publicBaseUrl !== 'undefined' && publicBaseUrl) ? publicBaseUrl : '' %>/css/studentCard.css" />
   </head>
   <body>
     <main>
@@ -791,7 +719,7 @@
                   <% if (subject.components && subject.components.length > 0) { %>
                     <% subject.components.forEach(comp => { %>
                       <tr>
-                        <td class="p-md" style="padding-left: 20px; font-style: italic;">└ <%= comp.componentName %></td>
+                        <td class="p-md card-sub-component-cell">└ <%= comp.componentName %></td>
                         <% for (let q = 1; q <= nq; q++) { %>
                           <td class="text-center p-md"><%= comp['q' + q] != null ? comp['q' + q] : '' %></td>
                         <% } %>

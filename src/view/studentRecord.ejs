@@ -11,361 +11,8 @@
         for (let i = 0; i < scholastic.semester2.length; i +=2) { semester2Chunks.push(scholastic.semester2.slice(i, i +
             2)); } } %>
             <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-            <style>
-                :root {
-                    --sf10-font-title: 12px;
-                    --sf10-font-section: 10.5px;
-                    --sf10-font-body: 10px;
-                    --sf10-font-sub: 9px;
-                    --sf10-space-xs: 4px;
-                    --sf10-space-sm: 6px;
-                    --sf10-space-md: 10px;
-                    --sf10-border: 1px solid #111827;
-                }
-
-                @page {
-                    size: 8.5in 13in;
-                    margin: 0.28in 0.35in;
-                }
-
-                * {
-                    box-sizing: border-box;
-                }
-
-                body {
-                    font-family: 'Times New Roman', Times, serif;
-                    font-size: var(--sf10-font-body);
-                    line-height: 1.25;
-                    color: #111827;
-                    margin: 0;
-                    padding: 0;
-                    -webkit-print-color-adjust: exact;
-                    print-color-adjust: exact;
-                }
-
-                .sf10-page {
-                    width: 100%;
-                    display: flex;
-                    flex-direction: column;
-                    gap: var(--sf10-space-sm);
-                }
-
-                .page-break,
-                .sf10-page+.sf10-page {
-                    page-break-before: always;
-                    break-before: page;
-                }
-
-                .sf10-header {
-                    display: flex;
-                    align-items: center;
-                    justify-content: space-between;
-                    gap: 16px;
-                    padding: 0 12px;
-                }
-
-                .sf10-logo {
-                    width: 52px;
-                    height: 52px;
-                    flex-shrink: 0;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                }
-
-                .sf10-logo img {
-                    width: 100%;
-                    height: 100%;
-                    object-fit: contain;
-                }
-
-                .sf10-header-text {
-                    text-align: center;
-                    display: flex;
-                    flex-direction: column;
-                    align-items: center;
-                    gap: 1px;
-                }
-
-                .sf10-header-text .sf10-country {
-                    font-size: var(--sf10-font-body);
-                }
-
-                .sf10-header-text h1 {
-                    font-size: var(--sf10-font-title);
-                    font-weight: 700;
-                    margin: 2px 0 0;
-                    line-height: 1.2;
-                }
-
-                .sf10-header-text .sf10-subtitle {
-                    font-size: var(--sf10-font-sub);
-                }
-
-                .sf10-box {
-                    border: var(--sf10-border);
-                }
-
-                .sf10-banner {
-                    width: 100%;
-                    background-color: #e5e7eb;
-                    text-align: center;
-                    font-size: var(--sf10-font-section);
-                    font-weight: 700;
-                    padding: 2px 6px;
-                    letter-spacing: 0.02em;
-                    border-bottom: var(--sf10-border);
-                }
-
-                .sf10-banner--standalone {
-                    border: var(--sf10-border);
-                }
-
-                .sf10-info-row {
-                    display: flex;
-                    align-items: baseline;
-                    justify-content: space-between;
-                    gap: 10px;
-                    padding: 3px 8px;
-                    font-size: var(--sf10-font-body);
-                }
-
-                .sf10-info-row--bordered {
-                    border-bottom: var(--sf10-border);
-                }
-
-                .sf10-field {
-                    display: flex;
-                    align-items: baseline;
-                    gap: 4px;
-                    min-width: 0;
-                }
-
-                .sf10-field--grow {
-                    flex: 1 1 0%;
-                }
-
-                .sf10-field-label {
-                    font-size: var(--sf10-font-sub);
-                    white-space: nowrap;
-                }
-
-                .sf10-field-value {
-                    font-size: var(--sf10-font-body);
-                    font-weight: 600;
-                    border-bottom: 1px solid #374151;
-                    min-width: 60px;
-                    padding: 0 4px;
-                    text-align: center;
-                    white-space: nowrap;
-                    overflow: hidden;
-                    text-overflow: ellipsis;
-                }
-
-                .sf10-field-value--plain {
-                    border-bottom: none;
-                    padding: 0;
-                    text-align: left;
-                }
-
-                .sf10-elig-grid {
-                    display: grid;
-                    grid-template-columns: 1.4fr 1fr 1fr;
-                    align-items: center;
-                    gap: 8px;
-                    padding: 3px 8px;
-                    font-size: var(--sf10-font-body);
-                }
-
-                .sf10-cred-grid {
-                    display: grid;
-                    grid-template-columns: 1.1fr 1.1fr 1.4fr;
-                    align-items: baseline;
-                    gap: 8px;
-                    padding: 2px 8px 3px;
-                    font-size: var(--sf10-font-body);
-                }
-
-                .sf10-record-block {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 2px;
-                    break-inside: avoid;
-                    page-break-inside: avoid;
-                }
-
-                .sf10-school-bar {
-                    display: flex;
-                    flex-wrap: wrap;
-                    justify-content: space-between;
-                    gap: 8px;
-                    border: var(--sf10-border);
-                    padding: 2px 8px;
-                    font-size: var(--sf10-font-body);
-                }
-
-                .sf10-school-bar-item {
-                    display: flex;
-                    gap: 4px;
-                    align-items: baseline;
-                }
-
-                table.sf10-table {
-                    width: 100%;
-                    border-collapse: collapse;
-                    table-layout: fixed;
-                    font-size: var(--sf10-font-body);
-                }
-
-                table.sf10-table td,
-                table.sf10-table th {
-                    border: var(--sf10-border);
-                    padding: 2px 5px;
-                    line-height: 1.2;
-                    vertical-align: middle;
-                    overflow-wrap: break-word;
-                }
-
-                table.sf10-table th {
-                    font-weight: 400;
-                    text-align: left;
-                }
-
-                .sf10-th-label {
-                    display: block;
-                    font-size: var(--sf10-font-sub);
-                    line-height: 1.15;
-                }
-
-                .sf10-th-value {
-                    display: block;
-                    font-size: var(--sf10-font-body);
-                    font-weight: 600;
-                    line-height: 1.2;
-                }
-
-                .sub-component-row td {
-                    font-size: var(--sf10-font-sub);
-                    color: #374151;
-                    padding: 1.5px 5px;
-                    line-height: 1.15;
-                }
-
-                .remedial-divider-tr td {
-                    background-color: #d1d5db;
-                    padding: 3px 0;
-                }
-
-                .remedial-classes-tr td {
-                    padding: 6px 5px;
-                }
-
-                .sf10-certification {
-                    border-top: 1px dashed #9ca3af;
-                    padding-top: 5px;
-                    margin-top: 2px;
-                    break-inside: avoid;
-                    page-break-inside: avoid;
-                    font-size: var(--sf10-font-body);
-                }
-
-                .sf10-cert-title {
-                    text-align: center;
-                    font-size: var(--sf10-font-section);
-                    font-weight: 700;
-                    margin: 0 0 4px;
-                    letter-spacing: 0.04em;
-                }
-
-                .sf10-cert-lines {
-                    display: flex;
-                    flex-direction: column;
-                    gap: 4px;
-                }
-
-                .sf10-cert-line {
-                    display: flex;
-                    flex-wrap: wrap;
-                    align-items: baseline;
-                    gap: 6px;
-                    line-height: 1.3;
-                }
-
-                .sf10-cert-blank {
-                    display: inline-block;
-                    border-bottom: 1px solid #111827;
-                    font-weight: 600;
-                    text-align: center;
-                    padding: 0 8px;
-                    min-width: 72px;
-                }
-
-                .sf10-cert-blank--wide {
-                    min-width: 120px;
-                }
-
-                .sf10-signers {
-                    display: flex;
-                    align-items: flex-end;
-                    justify-content: space-between;
-                    gap: 32px;
-                    padding: 24px 16px 0;
-                }
-
-                .sf10-signer-box,
-                .sf10-signers .school-head-signature-area {
-                    display: flex;
-                    flex-direction: column;
-                    align-items: center;
-                    min-width: 140px;
-                }
-
-                .sf10-signer-value {
-                    display: inline-block;
-                    min-width: 140px;
-                    text-align: center;
-                    font-weight: 600;
-                    font-size: var(--sf10-font-body);
-                    padding: 0 8px 2px;
-                    border-bottom: 1px solid #111827;
-                }
-
-                .sf10-signer-caption {
-                    font-size: var(--sf10-font-sub);
-                    text-align: center;
-                    padding-top: 2px;
-                }
-
-                /* SF10: overlay the saved signature cleanly above the printed principal
-           name without affecting surrounding text spacing. */
-                .school-head-signature-area {
-                    position: relative;
-                }
-
-                .school-head-signature-image {
-                    position: absolute;
-                    left: 50%;
-                    bottom: 100%;
-                    transform: translate(-50%, 38%);
-                    width: 34mm;
-                    height: 11mm;
-                    object-fit: contain;
-                    object-position: center bottom;
-                    pointer-events: none;
-                }
-
-                .text-xxs {
-                    font-size: var(--sf10-font-body);
-                }
-
-                .text-center {
-                    text-align: center !important;
-                }
-
-                .font-semibold {
-                    font-weight: 600;
-                }
-            </style>
+            <link rel="stylesheet"
+                href="<%= (typeof publicBaseUrl !== 'undefined' && publicBaseUrl) ? publicBaseUrl : '' %>/css/studentRecord.css">
 </head>
 
 <body>
@@ -449,7 +96,7 @@
 
                     <div class="sf10-elig-grid">
                         <div class="sf10-field">
-                            <input type="checkbox" style="margin: 0;">
+                            <input type="checkbox" class="sf10-checkbox">
                             <span class="sf10-field-label">Elementary School Completer</span>
                         </div>
                         <div class="sf10-field">
@@ -546,14 +193,16 @@
                                 </div>
 
                                 <table class="sf10-table">
-                                    <colgroup>
-                                        <col style="width: 24%;">
-                                        <col style="width: 22%;">
+                                    <colgroup class="<%= Number(recNq) === 4 ? 'four-quarters' : 'three-quarters' %>">
+                                        <col class="subject-column">
+                                        <col class="code-column">
+
                                         <% for (let q=1; q <=recNq; q++) { %>
-                                            <col style="width: <%= recNq === 4 ? '7%' : '9.3%' %>;">
+                                            <col class="quarter-column">
                                             <% } %>
-                                                <col style="width: 11%;">
-                                                <col style="width: 15%;">
+
+                                                <col class="final-column">
+                                                <col class="remarks-column">
                                     </colgroup>
                                     <thead>
                                         <tr>
@@ -625,7 +274,7 @@
                                             <% if (sub.components && sub.components.length> 0) { %>
                                                 <% sub.components.forEach(comp=> { %>
                                                     <tr class="sub-component-row">
-                                                        <td colspan="2" style="padding-left: 16px; font-style: italic;">
+                                                        <td colspan="2">
                                                             &#8627; <%= comp.componentName %>
                                                         </td>
                                                         <% for (let q=1; q <=recNq; q++) { %>
@@ -665,8 +314,7 @@
                                                                     <td colspan="2" class="text-center font-semibold">
                                                                         Remedial Classes</td>
                                                                     <td colspan="<%= recNq + 2 %>">
-                                                                        <div
-                                                                            style="display: flex; justify-content: space-between; gap: 12px;">
+                                                                        <div class="sf10-remedial-dates">
                                                                             <span>Conducted from (mm/dd/yyyy):</span>
                                                                             <span>to (mm/dd/yyyy):</span>
                                                                         </div>
@@ -805,14 +453,16 @@
                                 </div>
 
                                 <table class="sf10-table">
-                                    <colgroup>
-                                        <col style="width: 24%;">
-                                        <col style="width: 22%;">
+                                    <colgroup class="<%= Number(recNq) === 4 ? 'four-quarters' : 'three-quarters' %>">
+                                        <col class="subject-column">
+                                        <col class="code-column">
+
                                         <% for (let q=1; q <=recNq; q++) { %>
-                                            <col style="width: <%= recNq === 4 ? '7%' : '9.3%' %>;">
+                                            <col class="quarter-column">
                                             <% } %>
-                                                <col style="width: 11%;">
-                                                <col style="width: 15%;">
+
+                                                <col class="final-column">
+                                                <col class="remarks-column">
                                     </colgroup>
                                     <thead>
                                         <tr>
@@ -884,7 +534,7 @@
                                             <% if (sub.components && sub.components.length> 0) { %>
                                                 <% sub.components.forEach(comp=> { %>
                                                     <tr class="sub-component-row">
-                                                        <td colspan="2" style="padding-left: 16px; font-style: italic;">
+                                                        <td colspan="2">
                                                             &#8627; <%= comp.componentName %>
                                                         </td>
                                                         <% for (let q=1; q <=recNq; q++) { %>
@@ -924,8 +574,7 @@
                                                                     <td colspan="2" class="text-center font-semibold">
                                                                         Remedial Classes</td>
                                                                     <td colspan="<%= recNq + 2 %>">
-                                                                        <div
-                                                                            style="display: flex; justify-content: space-between; gap: 12px;">
+                                                                        <div class="sf10-remedial-dates">
                                                                             <span>Conducted from (mm/dd/yyyy):</span>
                                                                             <span>to (mm/dd/yyyy):</span>
                                                                         </div>
