@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { HTMLRenderer } from "../src/helper/HTMLRenderer.js";
 import { determineRecordNumQuarters } from "../src/service/studentRecord.js";
 import type { QuarterSubmissionRow, StudentAcademicRecordSubjectRow } from "../src/constant/studentRecord.js";
+import { PDF_HISTORY_YEARS } from "../src/seeders/pdfHistory.seeder.js";
+import { STUDENT_RECORD_PLANS } from "../src/seeders/studentRecords.seeder.js";
+import { MAPEH_COMPONENT_SEEDS, MAPEH_SUBJECT_CODE } from "../src/seeders/subjects.seeder.js";
 
 describe("Mixed academic periods across school years (SF10 & Academic History)", () => {
     describe("determineRecordNumQuarters", () => {
@@ -215,6 +218,62 @@ describe("Mixed academic periods across school years (SF10 & Academic History)",
             expect(html).toContain("2024-2025");
             expect(html).not.toContain("Adviser Two");
             expect(html).not.toContain('<div class="page-break">');
+        });
+    });
+
+    describe("Seeded historical student records (subcomponents & mixed quarters)", () => {
+        it("includes students with both 3-quarter and 4-quarter historical records", () => {
+            const mixedStudents = STUDENT_RECORD_PLANS.filter((plan) => {
+                const counts = new Set(plan.records.map((r) => r.numQuarters));
+                return counts.has(3) && counts.has(4);
+            });
+            expect(mixedStudents.length).toBeGreaterThanOrEqual(6);
+
+            for (const plan of mixedStudents) {
+                for (const rec of plan.records) {
+                    for (const subj of rec.subjects) {
+                        if (rec.numQuarters === 3) {
+                            expect(subj.q4).toBeNull();
+                            subj.components?.forEach((c) => expect(c.q4).toBeNull());
+                        } else {
+                            expect(subj.q4).not.toBeNull();
+                            subj.components?.forEach((c) => expect(c.q4).not.toBeNull());
+                        }
+                    }
+                }
+            }
+        });
+
+        it("includes MAPEH subcomponents whose weighted average matches the parent subject grades", () => {
+            const allSeededRecords = [
+                ...STUDENT_RECORD_PLANS.flatMap((p) => p.records.map((r) => ({ numQuarters: r.numQuarters, subjects: r.subjects }))),
+                ...PDF_HISTORY_YEARS.map((y) => ({ numQuarters: 4 as const, subjects: y.subjects })),
+            ];
+
+            const mapehWith3Q = allSeededRecords.filter(
+                (r) => r.numQuarters === 3 && r.subjects.some((s) => s.code === MAPEH_SUBJECT_CODE && (s.components?.length ?? 0) === MAPEH_COMPONENT_SEEDS.length)
+            );
+            const mapehWith4Q = allSeededRecords.filter(
+                (r) => r.numQuarters === 4 && r.subjects.some((s) => s.code === MAPEH_SUBJECT_CODE && (s.components?.length ?? 0) === MAPEH_COMPONENT_SEEDS.length)
+            );
+
+            expect(mapehWith3Q.length).toBeGreaterThan(0);
+            expect(mapehWith4Q.length).toBeGreaterThan(0);
+
+            for (const rec of [...mapehWith3Q, ...mapehWith4Q]) {
+                const mapeh = rec.subjects.find((s) => s.code === MAPEH_SUBJECT_CODE)!;
+                const comps = mapeh.components!;
+                expect(comps.map((c) => c.code)).toEqual(MAPEH_COMPONENT_SEEDS.map((c) => c.code));
+
+                for (const key of ["q1", "q2", "q3"] as const) {
+                    const expectedAvg =
+                        Math.round(
+                            (comps.reduce((sum, c, idx) => sum + c[key] * MAPEH_COMPONENT_SEEDS[idx]!.weight, 0) / 100) *
+                                100
+                        ) / 100;
+                    expect(mapeh[key]).toBe(expectedAvg);
+                }
+            }
         });
     });
 });

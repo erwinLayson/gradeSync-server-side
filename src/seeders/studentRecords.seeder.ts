@@ -11,18 +11,22 @@ import { CLASSROOM_SEEDS, findOrCreateClassroom } from "./classrooms.seeder.js";
 import { FACULTY_SEEDS, formatFacultyName } from "./faculties.seeder.js";
 import { findOrCreateSchoolYear } from "./schoolYears.seeder.js";
 import { ensureSampleStudentsSeeded, SAMPLE_STUDENTS } from "./students.seeder.js";
-import { ensureSubjectsExist, SUBJECT_SEEDS } from "./subjects.seeder.js";
-import { replaceEnrollmentRecordForSchoolYear, runIfDirectCli, sql } from "./utils.js";
+import {
+    buildMapehRecordSubject,
+    ensureMapehComponentsExist,
+    ensureSubjectsExist,
+    MAPEH_SUBJECT_CODE,
+    SUBJECT_SEEDS,
+} from "./subjects.seeder.js";
+import {
+    replaceEnrollmentRecordForSchoolYear,
+    runIfDirectCli,
+    seedFrozenRecordSubjects,
+    sql,
+    type FrozenRecordSubjectSeed,
+} from "./utils.js";
 
-export interface StudentRecordSeedSubject {
-    name: string;
-    code: string;
-    unit: number;
-    q1: number;
-    q2: number;
-    q3: number;
-    q4: number | null;
-}
+export type StudentRecordSeedSubject = FrozenRecordSubjectSeed;
 
 export interface StudentRecordYearEntry {
     startYear: string;
@@ -40,12 +44,18 @@ export interface LinkedStudentRecordPlan {
 }
 
 const CORE_SUBJECT_CODES = SUBJECT_SEEDS.slice(0, 5).map((s) => s.code);
+const RECORD_SUBJECT_CODES = [...CORE_SUBJECT_CODES, MAPEH_SUBJECT_CODE];
 
-function buildSubjects(baseScore: number, numQuarters: 3 | 4, offset: number): StudentRecordSeedSubject[] {
-    return CORE_SUBJECT_CODES.map((code, idx) => {
+function buildSubjects(
+    baseScore: number,
+    numQuarters: 3 | 4,
+    offset: number,
+    options?: { includeMapeh?: boolean }
+): StudentRecordSeedSubject[] {
+    const clamp = (val: number) => Math.max(75, Math.min(99, val));
+    const subjects: StudentRecordSeedSubject[] = CORE_SUBJECT_CODES.map((code, idx) => {
         const subj = SUBJECT_SEEDS[idx]!;
         const shift = ((offset + idx) % 5) - 2;
-        const clamp = (val: number) => Math.max(75, Math.min(99, val));
         return {
             name: subj.name,
             code,
@@ -56,6 +66,12 @@ function buildSubjects(baseScore: number, numQuarters: 3 | 4, offset: number): S
             q4: numQuarters === 4 ? clamp(baseScore + shift + 3) : null,
         };
     });
+
+    if (options?.includeMapeh) {
+        subjects.push(buildMapehRecordSubject(baseScore, numQuarters, offset));
+    }
+
+    return subjects;
 }
 
 /**
@@ -63,12 +79,13 @@ function buildSubjects(baseScore: number, numQuarters: 3 | 4, offset: number): S
  *  - `SAMPLE_STUDENTS[0..11]` from `students.seeder.ts` (LRN `123456789001`..`123456789012`)
  *  - `CLASSROOM_SEEDS` from `classrooms.seeder.ts`
  *  - `FACULTY_SEEDS` advisers from `faculties.seeder.ts`
- *  - `SUBJECT_SEEDS` subjects from `subjects.seeder.ts`
- * Spans both 3-quarter (SY 2024–2025) and 4-quarter (SY 2025–2026) periods.
+ *  - `SUBJECT_SEEDS` + `MAPEH_COMPONENT_SEEDS` from `subjects.seeder.ts`
+ * Spans mixed 3-quarter (SY 2024–2025) and 4-quarter (SY 2023–2024 / 2025–2026) periods,
+ * with selected records containing composite MAPEH sub-component grades (`Music`, `Arts`, `PE`, `Health`).
  */
 export const STUDENT_RECORD_PLANS: readonly LinkedStudentRecordPlan[] = [
     {
-        lrn: SAMPLE_STUDENTS[0]!.lrn, // Alex Garcia
+        lrn: SAMPLE_STUDENTS[0]!.lrn, // Alex Garcia — mixed 3Q + 4Q with MAPEH subcomponents in both years
         records: [
             {
                 startYear: "2024",
@@ -77,7 +94,7 @@ export const STUDENT_RECORD_PLANS: readonly LinkedStudentRecordPlan[] = [
                 classroomIdx: 0, // Section A - G7
                 adviserIdx: 0,   // Juan M. Dela Cruz
                 dateEnrolled: "2024-07-15",
-                subjects: buildSubjects(89, 3, 1),
+                subjects: buildSubjects(89, 3, 1, { includeMapeh: true }),
             },
             {
                 startYear: "2025",
@@ -86,12 +103,12 @@ export const STUDENT_RECORD_PLANS: readonly LinkedStudentRecordPlan[] = [
                 classroomIdx: 2, // Section C - G8
                 adviserIdx: 2,   // Carlos R. Reyes Jr.
                 dateEnrolled: "2025-06-16",
-                subjects: buildSubjects(91, 4, 2),
+                subjects: buildSubjects(91, 4, 2, { includeMapeh: true }),
             },
         ],
     },
     {
-        lrn: SAMPLE_STUDENTS[1]!.lrn, // Beatriz Mercado
+        lrn: SAMPLE_STUDENTS[1]!.lrn, // Beatriz Mercado — mixed 3Q (flat) + 4Q (with MAPEH subcomponents)
         records: [
             {
                 startYear: "2024",
@@ -109,12 +126,12 @@ export const STUDENT_RECORD_PLANS: readonly LinkedStudentRecordPlan[] = [
                 classroomIdx: 2,
                 adviserIdx: 2,
                 dateEnrolled: "2025-06-16",
-                subjects: buildSubjects(94, 4, 4),
+                subjects: buildSubjects(94, 4, 4, { includeMapeh: true }),
             },
         ],
     },
     {
-        lrn: SAMPLE_STUDENTS[2]!.lrn, // Carlo Mendoza
+        lrn: SAMPLE_STUDENTS[2]!.lrn, // Carlo Mendoza — mixed 3Q + 4Q with MAPEH subcomponents in both years
         records: [
             {
                 startYear: "2024",
@@ -123,7 +140,7 @@ export const STUDENT_RECORD_PLANS: readonly LinkedStudentRecordPlan[] = [
                 classroomIdx: 1, // Section B - G7
                 adviserIdx: 1,   // Maria L. Santos
                 dateEnrolled: "2024-07-15",
-                subjects: buildSubjects(84, 3, 2),
+                subjects: buildSubjects(84, 3, 2, { includeMapeh: true }),
             },
             {
                 startYear: "2025",
@@ -132,12 +149,12 @@ export const STUDENT_RECORD_PLANS: readonly LinkedStudentRecordPlan[] = [
                 classroomIdx: 3, // Section D - G8
                 adviserIdx: 3,   // Ana P. Gonzales
                 dateEnrolled: "2025-06-16",
-                subjects: buildSubjects(86, 4, 1),
+                subjects: buildSubjects(86, 4, 1, { includeMapeh: true }),
             },
         ],
     },
     {
-        lrn: SAMPLE_STUDENTS[3]!.lrn, // Diana Lorenzo
+        lrn: SAMPLE_STUDENTS[3]!.lrn, // Diana Lorenzo — mixed 3Q (with MAPEH subcomponents) + 4Q (flat)
         records: [
             {
                 startYear: "2024",
@@ -146,7 +163,7 @@ export const STUDENT_RECORD_PLANS: readonly LinkedStudentRecordPlan[] = [
                 classroomIdx: 2,
                 adviserIdx: 2,
                 dateEnrolled: "2024-07-15",
-                subjects: buildSubjects(90, 3, 4),
+                subjects: buildSubjects(90, 3, 4, { includeMapeh: true }),
             },
             {
                 startYear: "2025",
@@ -160,7 +177,7 @@ export const STUDENT_RECORD_PLANS: readonly LinkedStudentRecordPlan[] = [
         ],
     },
     {
-        lrn: SAMPLE_STUDENTS[4]!.lrn, // Eduardo Silva
+        lrn: SAMPLE_STUDENTS[4]!.lrn, // Eduardo Silva — mixed 3Q + 4Q (flat baseline)
         records: [
             {
                 startYear: "2024",
@@ -183,7 +200,7 @@ export const STUDENT_RECORD_PLANS: readonly LinkedStudentRecordPlan[] = [
         ],
     },
     {
-        lrn: SAMPLE_STUDENTS[5]!.lrn, // Francesca Cruz
+        lrn: SAMPLE_STUDENTS[5]!.lrn, // Francesca Cruz — mixed 3Q + 4Q with MAPEH subcomponents
         records: [
             {
                 startYear: "2024",
@@ -192,7 +209,7 @@ export const STUDENT_RECORD_PLANS: readonly LinkedStudentRecordPlan[] = [
                 classroomIdx: 4,
                 adviserIdx: 4,
                 dateEnrolled: "2024-07-15",
-                subjects: buildSubjects(93, 3, 1),
+                subjects: buildSubjects(93, 3, 1, { includeMapeh: true }),
             },
             {
                 startYear: "2025",
@@ -201,35 +218,62 @@ export const STUDENT_RECORD_PLANS: readonly LinkedStudentRecordPlan[] = [
                 classroomIdx: 6, // Section G - G10
                 adviserIdx: 6,   // Miguel D. Angeles III
                 dateEnrolled: "2025-06-16",
-                subjects: buildSubjects(95, 4, 0),
+                subjects: buildSubjects(95, 4, 0, { includeMapeh: true }),
             },
         ],
     },
     {
-        lrn: SAMPLE_STUDENTS[6]!.lrn, // Gabriel Torres II
+        lrn: SAMPLE_STUDENTS[6]!.lrn, // Gabriel Torres II — mixed 3Q + 4Q with MAPEH subcomponents
         records: [
             {
-                startYear: "2025",
-                endYear: "2026",
-                numQuarters: 4,
+                startYear: "2024",
+                endYear: "2025",
+                numQuarters: 3,
                 classroomIdx: 0,
                 adviserIdx: 0,
-                dateEnrolled: "2025-06-16",
-                subjects: buildSubjects(85, 4, 3),
+                dateEnrolled: "2024-07-15",
+                subjects: buildSubjects(84, 3, 2, { includeMapeh: true }),
             },
-        ],
-    },
-    {
-        lrn: SAMPLE_STUDENTS[7]!.lrn, // Hannah Aguilar
-        records: [
             {
                 startYear: "2025",
                 endYear: "2026",
                 numQuarters: 4,
-                classroomIdx: 1,
-                adviserIdx: 1,
+                classroomIdx: 2,
+                adviserIdx: 2,
                 dateEnrolled: "2025-06-16",
-                subjects: buildSubjects(91, 4, 4),
+                subjects: buildSubjects(85, 4, 3, { includeMapeh: true }),
+            },
+        ],
+    },
+    {
+        lrn: SAMPLE_STUDENTS[7]!.lrn, // Hannah Aguilar — 3-year 4Q -> 3Q -> 4Q mix with MAPEH subcomponents
+        records: [
+            {
+                startYear: "2023",
+                endYear: "2024",
+                numQuarters: 4,
+                classroomIdx: 1, // Section B - G7
+                adviserIdx: 1,
+                dateEnrolled: "2023-07-10",
+                subjects: buildSubjects(89, 4, 2, { includeMapeh: true }),
+            },
+            {
+                startYear: "2024",
+                endYear: "2025",
+                numQuarters: 3,
+                classroomIdx: 3, // Section D - G8
+                adviserIdx: 3,
+                dateEnrolled: "2024-07-15",
+                subjects: buildSubjects(90, 3, 3, { includeMapeh: true }),
+            },
+            {
+                startYear: "2025",
+                endYear: "2026",
+                numQuarters: 4,
+                classroomIdx: 5, // Section F - G9
+                adviserIdx: 5,
+                dateEnrolled: "2025-06-16",
+                subjects: buildSubjects(91, 4, 4, { includeMapeh: true }),
             },
         ],
     },
@@ -276,7 +320,7 @@ export const STUDENT_RECORD_PLANS: readonly LinkedStudentRecordPlan[] = [
         ],
     },
     {
-        lrn: SAMPLE_STUDENTS[11]!.lrn, // Nicole Castillo
+        lrn: SAMPLE_STUDENTS[11]!.lrn, // Nicole Castillo — 4Q with MAPEH subcomponents
         records: [
             {
                 startYear: "2025",
@@ -285,7 +329,7 @@ export const STUDENT_RECORD_PLANS: readonly LinkedStudentRecordPlan[] = [
                 classroomIdx: 7, // Section H - G10
                 adviserIdx: 7,   // Rosa C. Lopez
                 dateEnrolled: "2025-06-16",
-                subjects: buildSubjects(92, 4, 4),
+                subjects: buildSubjects(92, 4, 4, { includeMapeh: true }),
             },
         ],
     },
@@ -313,7 +357,9 @@ export async function seedStudentsAndRecords(
         );
 
         const { studentIdByLrn } = await ensureSampleStudentsSeeded(connection, linkedStudents);
-        const subjectIdByCode = await ensureSubjectsExist(connection, CORE_SUBJECT_CODES);
+        const subjectIdByCode = await ensureSubjectsExist(connection, RECORD_SUBJECT_CODES);
+        const mapehSubjectId = subjectIdByCode.get(MAPEH_SUBJECT_CODE)!;
+        const componentByCode = await ensureMapehComponentsExist(connection, mapehSubjectId);
 
         let studentsProcessed = 0;
         let recordsCreated = 0;
@@ -351,21 +397,13 @@ export async function seedStudentsAndRecords(
                 );
                 const recordId = recRes.insertId;
 
-                for (const subj of rec.subjects) {
-                    const subjectId = subjectIdByCode.get(subj.code);
-                    if (subjectId) {
-                        await connection.execute(
-                            "INSERT INTO enrollment_details(enrollmentId, subjectId) VALUES(?,?)",
-                            [enrollmentId, subjectId]
-                        );
-                    }
-
-                    await connection.execute(
-                        `INSERT INTO student_academic_record_subjects(recordId, subjectName, subjectCode, q1, q2, q3, q4)
-                         VALUES(?,?,?,?,?,?,?)`,
-                        sql(recordId, subj.name, subj.code, subj.q1, subj.q2, subj.q3, subj.q4)
-                    );
-                }
+                await seedFrozenRecordSubjects(connection, {
+                    recordId,
+                    enrollmentId,
+                    subjects: rec.subjects,
+                    subjectIdByCode,
+                    componentByCode,
+                });
 
                 for (let q = 1; q <= rec.numQuarters; q += 1) {
                     await connection.execute(

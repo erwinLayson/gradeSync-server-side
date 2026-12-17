@@ -10,13 +10,21 @@ import { getDBPoolConnection } from "../config/database.js";
 import { CLASSROOM_SEEDS, findOrCreateClassroom } from "./classrooms.seeder.js";
 import { FACULTY_SEEDS, formatFacultyName } from "./faculties.seeder.js";
 import { findOrCreateSchoolYear } from "./schoolYears.seeder.js";
-import { ensureSubjectsExist, SUBJECT_SEEDS } from "./subjects.seeder.js";
+import {
+    buildMapehRecordSubject,
+    ensureMapehComponentsExist,
+    ensureSubjectsExist,
+    MAPEH_SUBJECT_CODE,
+    SUBJECT_SEEDS,
+} from "./subjects.seeder.js";
 import {
     hashDefaultPassword,
     replaceEnrollmentRecordForSchoolYear,
     runIfDirectCli,
+    seedFrozenRecordSubjects,
     sql,
     upsertStudentAccountAndProfile,
+    type FrozenRecordSubjectSeed,
 } from "./utils.js";
 
 export const PDF_TEST_STUDENT = {
@@ -38,13 +46,20 @@ export const PDF_TEST_STUDENT = {
     guardianOccupation: "Government Employee",
 };
 
-const PDF_SUBJECT_CODES = SUBJECT_SEEDS.slice(0, 5).map((s) => s.code);
+const PDF_SUBJECT_CODES = [...SUBJECT_SEEDS.slice(0, 5).map((s) => s.code), MAPEH_SUBJECT_CODE];
 
 function subjectName(code: string): string {
     return SUBJECT_SEEDS.find((s) => s.code === code)!.name;
 }
 
-export const PDF_HISTORY_YEARS = [
+export const PDF_HISTORY_YEARS: {
+    startYear: string;
+    endYear: string;
+    classroomIdx: number;
+    adviserIdx: number;
+    dateEnrolled: string;
+    subjects: FrozenRecordSubjectSeed[];
+}[] = [
     {
         startYear: "2019",
         endYear: "2020",
@@ -55,6 +70,7 @@ export const PDF_HISTORY_YEARS = [
             { name: subjectName("MATH101"), code: "MATH101", q1: 90, q2: 92, q3: 88, q4: 94 },
             { name: subjectName("ENG101"), code: "ENG101", q1: 85, q2: 87, q3: 90, q4: 88 },
             { name: subjectName("FIL101"), code: "FIL101", q1: 80, q2: 82, q3: 85, q4: 83 },
+            buildMapehRecordSubject(88, 4, 1),
         ],
     },
     {
@@ -79,6 +95,7 @@ export const PDF_HISTORY_YEARS = [
             { name: subjectName("MATH101"), code: "MATH101", q1: 95, q2: 93, q3: 97, q4: 96 },
             { name: subjectName("AP101"), code: "AP101", q1: 86, q2: 88, q3: 90, q4: 87 },
             { name: subjectName("ENG101"), code: "ENG101", q1: 89, q2: 91, q3: 93, q4: 92 },
+            buildMapehRecordSubject(91, 4, 3),
         ],
     },
     {
@@ -115,6 +132,8 @@ export async function seedPdfHistory(
         const hash = await hashDefaultPassword();
         const { studentId } = await upsertStudentAccountAndProfile(connection, PDF_TEST_STUDENT, hash);
         const subjectIdByCode = await ensureSubjectsExist(connection, PDF_SUBJECT_CODES);
+        const mapehSubjectId = subjectIdByCode.get(MAPEH_SUBJECT_CODE)!;
+        const componentByCode = await ensureMapehComponentsExist(connection, mapehSubjectId);
 
         let enrollmentsCount = 0;
         for (const year of PDF_HISTORY_YEARS) {
@@ -143,20 +162,13 @@ export async function seedPdfHistory(
             );
             const recordId = recRes.insertId;
 
-            for (const subj of year.subjects) {
-                const subjectId = subjectIdByCode.get(subj.code);
-                if (subjectId) {
-                    await connection.execute(
-                        "INSERT INTO enrollment_details(enrollmentId, subjectId) VALUES(?,?)",
-                        [enrollmentId, subjectId]
-                    );
-                }
-                await connection.execute(
-                    `INSERT INTO student_academic_record_subjects(recordId, subjectName, subjectCode, q1, q2, q3, q4)
-                     VALUES(?,?,?,?,?,?,?)`,
-                    sql(recordId, subj.name, subj.code, subj.q1, subj.q2, subj.q3, subj.q4)
-                );
-            }
+            await seedFrozenRecordSubjects(connection, {
+                recordId,
+                enrollmentId,
+                subjects: year.subjects,
+                subjectIdByCode,
+                componentByCode,
+            });
 
             for (let q = 1; q <= 4; q += 1) {
                 await connection.execute(

@@ -1,6 +1,7 @@
 import bcrypt from "bcrypt";
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getDBPoolConnection } from "../config/database.js";
+import type { SubjectComponentSeedRecord } from "./subjects.seeder.js";
 
 export const DEFAULT_SEED_PASSWORD = "password123";
 
@@ -125,6 +126,80 @@ export async function upsertStudentAccountAndProfile(
     return { userId, studentId: studentRes.insertId, newlyAdded: true };
 }
 
+/** Inserts frozen `enrollment_details`, subject rows, and any sub-component rows for one record. */
+export async function seedFrozenRecordSubjects(
+    connection: PoolConnection,
+    params: {
+        recordId: number;
+        enrollmentId: number;
+        subjects: readonly FrozenRecordSubjectSeed[];
+        subjectIdByCode: ReadonlyMap<string, number>;
+        componentByCode: ReadonlyMap<string, SubjectComponentSeedRecord>;
+    }
+): Promise<void> {
+    const { recordId, enrollmentId, subjects, subjectIdByCode, componentByCode } = params;
+    for (const subj of subjects) {
+        const subjectId = subjectIdByCode.get(subj.code);
+        if (subjectId) {
+            await connection.execute(
+                "INSERT INTO enrollment_details(enrollmentId, subjectId) VALUES(?,?)",
+                [enrollmentId, subjectId]
+            );
+        }
+
+        const [subjRes] = await connection.execute<ResultSetHeader>(
+            `INSERT INTO student_academic_record_subjects(recordId, subjectName, subjectCode, q1, q2, q3, q4)
+             VALUES(?,?,?,?,?,?,?)`,
+            sql(recordId, subj.name, subj.code, subj.q1, subj.q2, subj.q3, subj.q4)
+        );
+        const subjectRowId = subjRes.insertId;
+
+        if (subj.components && subj.components.length > 0) {
+            for (const comp of subj.components) {
+                const componentMeta = componentByCode.get(comp.code);
+                if (!componentMeta) {
+                    throw new Error(`Missing seeded subject component "${comp.code}" for "${subj.code}"`);
+                }
+                await connection.execute(
+                    `INSERT INTO student_academic_record_components
+                     (subjectRowId, componentId, componentName, componentCode, q1, q2, q3, q4)
+                     VALUES(?,?,?,?,?,?,?,?)`,
+                    sql(
+                        subjectRowId,
+                        componentMeta.id,
+                        comp.name,
+                        comp.code,
+                        comp.q1,
+                        comp.q2,
+                        comp.q3,
+                        comp.q4
+                    )
+                );
+            }
+        }
+    }
+}
+
+export interface FrozenRecordComponentSeed {
+    name: string;
+    code: string;
+    q1: number;
+    q2: number;
+    q3: number;
+    q4: number | null;
+}
+
+export interface FrozenRecordSubjectSeed {
+    name: string;
+    code: string;
+    unit?: number;
+    q1: number;
+    q2: number;
+    q3: number;
+    q4: number | null;
+    components?: FrozenRecordComponentSeed[];
+}
+
 /** Removes any prior enrollment + frozen academic record for `(studentId, schoolYearId)`. */
 export async function replaceEnrollmentRecordForSchoolYear(
     connection: PoolConnection,
@@ -144,6 +219,12 @@ export async function replaceEnrollmentRecordForSchoolYear(
         for (const oldRec of oldRecords) {
             await connection.execute(
                 "DELETE FROM student_academic_record_quarters WHERE recordId = ?",
+                [oldRec.id]
+            );
+            await connection.execute(
+                `DELETE sarc FROM student_academic_record_components sarc
+                 JOIN student_academic_record_subjects sars ON sars.id = sarc.subjectRowId
+                 WHERE sars.recordId = ?`,
                 [oldRec.id]
             );
             await connection.execute(
