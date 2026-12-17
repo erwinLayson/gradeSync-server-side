@@ -1,6 +1,10 @@
 import dotenv from "dotenv";
 dotenv.config();
 
+const isProduction = process.env.NODE_ENV === "production";
+const envPath = isProduction ? ".env" : ".env.example";
+dotenv.config({ path: envPath, override: true });
+
 import type { PoolConnection, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getDBPoolConnection } from "../config/database.js";
 import { SAMPLE_STUDENTS, type SampleStudent } from "../constant/sampleStudents.js";
